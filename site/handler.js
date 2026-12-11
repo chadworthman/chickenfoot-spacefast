@@ -11,6 +11,7 @@
 // POST /api/room/:code/rematch        {token, game}          after the last round: a vote; a new game starts once every person agrees
 // POST /api/room/:code/leave          {token}                lobby guest: frees the seat; otherwise closes the room
 // POST /api/room/:code/say            {token, text}          table chat (last 40 lines kept)
+// POST /api/room/:code/takeover       {token, seat}          host: a computer plays for someone who's offline; they get the seat back when they return
 import * as E from './engine-server.js'; // exact copy of lib/engine.js (Spacefast keeps handler imports server-only; dev.mjs syncs it)
 
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ', TOKCH = LETTERS + 'abcdefghijkmnpqrstuvwxyz23456789';
@@ -24,13 +25,13 @@ const json = (body, status = 200) => new Response(JSON.stringify(body), {
 const fail = (status, error, extra) => json({ error, ...extra }, status);
 const rand = (n, chars) => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => chars[b % chars.length]).join('');
 const cleanName = n => String(n || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 14) || 'Player';
-const seatsOf = r => [...r.players.map(p => ({ name: p.name, kind: 'human' })),
+const seatsOf = r => [...r.players.map(p => (p.bot ? { name: p.name, kind: 'cpu', level: 1, stand: true } : { name: p.name, kind: 'human' })),
   ...r.cpus.map((level, i) => ({ name: CPU_NAMES[i], kind: 'cpu', level }))];
 const seatOf = (r, token) => (token ? r.players.findIndex(p => p.token === token) : -1);
 
 function view(r, ver, seat) {
   return { code: r.code, game: r.game, ver, seat, names: r.players.map(p => p.name), cpus: r.cpus, rounds: r.rounds,
-    started: !!r.G, leftBy: r.leftBy ?? null, chat: r.chat || [], rematch: r.votes || [], v: r.G ? E.viewOf(r.G, seat) : null };
+    started: !!r.G, leftBy: r.leftBy ?? null, chat: r.chat || [], rematch: r.votes || [], bots: r.players.map(p => !!p.bot), v: r.G ? E.viewOf(r.G, seat) : null };
 }
 
 async function init(db) {
@@ -52,6 +53,7 @@ async function presence(db, code, seat) {
   }
   return seen;
 }
+const GONE_MS = 10000;
 const ages = (seen, n) => Array.from({ length: n }, (_, s) => (seen[s] ? Date.now() - seen[s] : null));
 async function load(db, code) {
   const row = await db.prepare('SELECT data, ver FROM cf_rooms WHERE code = ?').bind(code).first();
@@ -111,6 +113,12 @@ export default {
       if (req.method === 'GET' && !action) {
         const seat = seatOf(room, url.searchParams.get('token'));
         const seen = ages(await presence(db, code, seat), room.players.length); // ms since each person last checked in
+        if (seat >= 0 && room.players[seat].bot) { // back after a computer stood in: hand the seat back
+          room.players[seat].bot = false;
+          if (room.G) room.G.seats[seat] = { name: room.players[seat].name, kind: 'human' };
+          if (await store(db, room, ver)) return json({ room: view(room, ver + 1, seat), seen, back: 1 });
+          continue;
+        }
         if (settle(room)) { if (await store(db, room, ver)) return json({ room: view(room, ver + 1, seat), seen }); continue; }
         if (url.searchParams.get('v') === String(ver)) return json({ same: 1, seen });
         return json({ room: view(room, ver, seat), seen });
@@ -144,6 +152,20 @@ export default {
         const text = String(body.text || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 200);
         if (!text) return reply(room, ver, seat);
         room.chat = [...(room.chat || []), { s: seat, n: room.players[seat].name, text, at: Date.now() }].slice(-40);
+        if (await store(db, room, ver)) return reply(room, ver + 1, seat);
+        continue;
+      }
+
+      if (action === 'takeover') {
+        const t = body.seat;
+        if (seat !== 0) return fail(403, 'not_host');
+        if (!room.G || !Number.isInteger(t) || t <= 0 || t >= room.players.length) return fail(400, 'bad_seat');
+        if (room.players[t].bot) return reply(room, ver, seat);
+        const seen = ages(await presence(db, code, -1), room.players.length);
+        if (seen[t] != null && seen[t] < GONE_MS) return fail(409, 'still_here');
+        room.players[t].bot = true;
+        room.G.seats[t] = { name: room.players[t].name, kind: 'cpu', level: 1, stand: true };
+        room.G.at = Math.min(room.G.at || 0, Date.now() - E.STEP_MS); // move straight away if it's their turn
         if (await store(db, room, ver)) return reply(room, ver + 1, seat);
         continue;
       }
@@ -188,7 +210,7 @@ export default {
       if (action === 'rematch') {
         if (G.phase !== 'over' || body.game !== room.game) return reply(room, ver, seat);
         room.votes = [...new Set([...(room.votes || []), seat])];
-        if (room.votes.length >= room.players.length) { // everyone's in: deal a new game
+        if (room.players.every((p, s) => p.bot || room.votes.includes(s))) { // stand-ins don't vote // everyone's in: deal a new game
           room.game++; room.votes = []; room.G = E.newGame(seatsOf(room), room.rounds); room.G.at = Date.now();
         }
         if (await store(db, room, ver)) return reply(room, ver + 1, seat);

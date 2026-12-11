@@ -73,3 +73,28 @@ test('polls report how long since each person checked in', async () => {
   g = await call('GET', `/api/room/${a.code}?token=${a.token}&v=${g.room.ver}`);
   assert.equal(g.same, 1); assert.ok(g.seen[1] >= 30000);
 });
+
+test('host can let a computer play for someone offline; they get the seat back on return', async () => {
+  const a = await call('POST', '/api/room', { name: 'Ann' });
+  const b = await call('POST', `/api/room/${a.code}/join`, { name: 'Bob' });
+  await call('POST', `/api/room/${a.code}/setup`, { token: a.token, rounds: 1 });
+  await call('POST', `/api/room/${a.code}/start`, { token: a.token });
+  await call('GET', `/api/room/${a.code}?token=${b.token}`); // Bob checks in
+  let r = await call('POST', `/api/room/${a.code}/takeover`, { token: a.token, seat: 1 });
+  assert.equal(r.error, 'still_here');
+  assert.equal((await call('POST', `/api/room/${a.code}/takeover`, { token: b.token, seat: 0 })).error, 'not_host');
+  sql.prepare('UPDATE cf_seen SET seen = ? WHERE code = ? AND seat = 1').run(Date.now() - 30000, a.code); // Bob drops
+  r = await call('POST', `/api/room/${a.code}/takeover`, { token: a.token, seat: 1 });
+  assert.deepEqual(r.room.bots, [false, true]); assert.equal(r.room.v.seats[1].kind, 'cpu');
+  // the stand-in plays Bob's turns
+  for (let i = 0; i < 60; i++) {
+    const row = sql.prepare('SELECT data FROM cf_rooms WHERE code = ?').get(a.code), d = JSON.parse(row.data);
+    if (d.G.turn === 0) { const m = E.legalMoves(d.G, 0)[0]; if (m) { await call('POST', `/api/room/${a.code}/move`, { token: a.token, seq: d.G.seq, ...m }); continue; } }
+    d.G.at = 0; sql.prepare('UPDATE cf_rooms SET data = ? WHERE code = ?').run(JSON.stringify(d), a.code);
+    await call('GET', `/api/room/${a.code}?token=${a.token}`);
+  }
+  const mid = JSON.parse(sql.prepare('SELECT data FROM cf_rooms WHERE code = ?').get(a.code).data);
+  assert.ok(mid.G.placed.some(p => p.seat === 1), 'the computer played for Bob');
+  const back = await call('GET', `/api/room/${a.code}?token=${b.token}`); // Bob returns
+  assert.equal(back.back, 1); assert.deepEqual(back.room.bots, [false, false]); assert.equal(back.room.v.seats[1].kind, 'human');
+});

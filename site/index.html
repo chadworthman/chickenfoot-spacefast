@@ -50,6 +50,10 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 .chip.gone{opacity:.45;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.35)}.chip.gone i{background:transparent;box-shadow:inset 0 0 0 2px var(--c)}
 .chip .off,.roster .off{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#ffb3a7}
 .roster span.gone{opacity:.55}
+.chip .cpu{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+#standin{align-self:center;display:flex;flex-direction:column;gap:6px;pointer-events:auto}#standin:empty{display:none}
+#standin div{display:flex;align-items:center;gap:10px;padding:6px 6px 6px 14px;border-radius:999px;background:var(--glass);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:inset 0 0 0 1.5px #ffb3a7;font-size:14px;font-weight:600}
+#standin button{appearance:none;border:0;border-radius:999px;background:var(--accent);color:#2a2410;font:inherit;font-weight:700;min-height:36px;padding:0 14px;cursor:pointer}
 .tool{pointer-events:auto;appearance:none;border:0;color:var(--text);background:var(--glass);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:inset 0 1px 0 var(--glassHi);border-radius:12px;min-width:44px;height:38px;font-size:18px;cursor:pointer;flex:none}
 #status{align-self:center;display:flex;gap:10px;align-items:center;padding:6px 14px;border-radius:999px;background:var(--glass);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);font-size:14px;font-weight:600;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity .3s}
 #status:empty{opacity:0}
@@ -134,6 +138,7 @@ body.landing #top{display:none}
 <div id="top">
   <div id="bar"><div id="chips"></div><button class="tool" id="chatBtn" aria-label="Chat">💬<span class="dot"></span></button><button class="tool" id="menuBtn" aria-label="Menu">☰</button></div>
   <div id="status"></div>
+  <div id="standin"></div>
 </div>
 <aside id="chat"><h3>Table talk <button id="chatX" aria-label="Hide chat">›</button></h3><div id="log"></div><input id="say" maxlength="200" placeholder="Say something…" autocomplete="off"></aside>
 <section id="landing"><div class="hero">
@@ -515,8 +520,17 @@ function updateHud() {
   const chips = $('#chips');
   if (!V) { chips.innerHTML = ''; $('#status').innerHTML = ''; return; }
   const tot = E.totals(V);
-  chips.innerHTML = V.seats.map((st, s) => { const off = isGone(s); return `<div class="chip${V.phase === 'play' && V.turn === s ? ' on' : ''}${off ? ' gone' : ''}" data-s="${s}" style="--c:${seatColor(s)}" title="${off ? 'Disconnected' : ''}"><i></i><span class="nm">${esc(seatName(s))}</span>${off ? '<span class="off">offline</span>' : ''}<span class="ct">${V.counts[s]}</span><span class="sc">${tot[s]}</span></div>`; }).join('');
+  chips.innerHTML = V.seats.map((st, s) => { const off = isGone(s); return `<div class="chip${V.phase === 'play' && V.turn === s ? ' on' : ''}${off ? ' gone' : ''}" data-s="${s}" style="--c:${seatColor(s)}" title="${off ? 'Disconnected' : ''}"><i></i><span class="nm">${esc(seatName(s))}</span>${off ? '<span class="off">offline</span>' : isBot(s) ? '<span class="cpu">computer</span>' : ''}<span class="ct">${V.counts[s]}</span><span class="sc">${tot[s]}</span></div>`; }).join('');
   $('#status').innerHTML = statusText();
+  // Host: offer a computer stand-in for anyone who's dropped out mid-game.
+  const host = mode === 'online' && net && net.room?.seat === 0 && V.phase !== 'over';
+  const gone = host ? (net.room.names || []).map((_, s) => s).filter(isGone) : [];
+  const box = $('#standin'), key = gone.join(',');
+  if (box.dataset.k !== key) {
+    box.dataset.k = key;
+    box.innerHTML = gone.map(s => `<div>${esc(net.room.names[s])} is offline<button data-seat="${s}">Let the computer play</button></div>`).join('');
+    box.querySelectorAll('button').forEach(b => b.onclick = () => { b.disabled = true; netAct('takeover', { seat: +b.dataset.seat }); });
+  }
 }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 function statusText() {
@@ -685,7 +699,8 @@ function showPassCard() {
 let net = null, pollT = 0, wake = null, lastVotes = '';
 // Presence: the server reports how long since each person's last poll. Quiet for 10 s = disconnected.
 const GONE_MS = 10000;
-const isGone = s => mode === 'online' && !!net && !!net.seen && s !== net.room?.seat && s < (net.room?.names.length || 0) && net.seen[s] != null && net.seen[s] > GONE_MS;
+const isBot = s => mode === 'online' && !!net && !!net.room?.bots?.[s];
+const isGone = s => mode === 'online' && !!net && !!net.seen && s !== net.room?.seat && s < (net.room?.names.length || 0) && !isBot(s) && net.seen[s] != null && net.seen[s] > GONE_MS;
 function updatePresence(seen) {
   if (!net || !seen) return;
   const names = net.room?.names || [], key = s => (seen[s] != null && seen[s] > GONE_MS ? 1 : 0);
@@ -720,9 +735,15 @@ async function netJoin(code, quiet) {
   try { const j = await api(`/${code}/join`, { name, token }); net = { code, token: j.token, ver: null }; netSave(); onRoom(j.room); history.replaceState(null, '', '#' + code); }
   catch (e) { if (quiet) { S.net = null; saveS(); showHome(); } else showErr(e); }
 }
-function showErr(e) { const el = $('#err'); if (el) el.textContent = ({ no_such_room: 'No room with that code', room_full: 'That room is full', already_started: 'That game already started', room_closed: 'That room has closed' })[e.code] || e.message || 'Something went wrong'; }
+function showErr(e) {
+  const msg = ({ no_such_room: 'No room with that code', room_full: 'That room is full', already_started: 'That game already started', room_closed: 'That room has closed', still_here: 'They’re back online' })[e.code] || e.message || 'Something went wrong';
+  const el = $('#overlay').classList.contains('show') && $('#err');
+  if (el) el.textContent = msg; else { toast(msg); $('#standin').dataset.k = ''; updateHud(); }
+}
 function onRoom(room) {
   if (!net) return;
+  const hadBots = net.room?.bots || [];
+  (room.bots || []).forEach((b, s) => { if (b && !hadBots[s] && s !== room.seat && net.room) toast(`A computer is playing for ${room.names[s]}`); });
   net.room = room; net.ver = room.ver;
   updateChat();
   if (room.leftBy) { clearTimeout(pollT); card(`<h2>Game over</h2><p>${esc(room.leftBy)} left the game.</p><button class="go" id="home">OK</button>`); $('#home').onclick = () => { leaveNet(true); showHome(); }; return; }
@@ -758,6 +779,7 @@ async function poll() {
     const j = await api(`/${net.code}?token=${encodeURIComponent(net.token)}&v=${net.ver ?? ''}`);
     if (net.fails >= 3) toast('Back online');
     net.fails = 0;
+    if (j.back) toast('Welcome back. Your seat is yours again');
     if (!j.same && j.room) { net.seen = net.seen || j.seen; onRoom(j.room); }
     updatePresence(j.seen);
     if (j.same) schedulePoll();
@@ -934,7 +956,7 @@ function showRoundCard() {
   // Online rematch is a vote: everyone at the table has to agree.
   const votes = mode === 'online' && over && net ? net.room.rematch || [] : [], me = mode === 'online' && net ? net.room.seat : -1;
   const iVoted = votes.includes(me), others = votes.filter(s => s !== me).map(s => esc(net.room.names[s]));
-  const waitingOn = mode === 'online' && net ? net.room.names.filter((_, s) => !votes.includes(s)).map(esc) : [];
+  const waitingOn = mode === 'online' && net ? net.room.names.filter((_, s) => !votes.includes(s) && !net.room.bots?.[s]).map(esc) : [];
   const challenge = over && others.length && !iVoted ? `<p class="challenge"><b>${others.join(' and ')}</b> ${others.length > 1 ? 'want' : 'wants'} a rematch!</p>` : '';
   const nextLabel = !over ? `Next round · ${8 - V.round}-${8 - V.round}` : iVoted ? `Waiting for ${waitingOn.join(', ')}…` : others.length ? 'Accept rematch' : mode === 'online' ? 'Ask for a rematch' : 'Play again';
   card(`<h2>${title}</h2><p>${why}${over ? ' Lowest total wins.' : ''}</p>${challenge}<table class="sc">${rows}</table>
