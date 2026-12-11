@@ -1015,7 +1015,7 @@ function leaveLanding() {
 $('#lPlay').onclick = () => { audio(); leaveLanding(); showSetup(); };
 $('#lHost').onclick = () => { audio(); leaveLanding(); showHome(); if (S.name) netCreate(); else $('#nm').focus(); };
 $('#lJoin').onclick = () => { audio(); leaveLanding(); showHome(); setTimeout(() => $('#code') && $('#code').focus(), 50); };
-$('#lRules').onclick = () => { leaveLanding(); showRules(showHome); };
+$('#lRules').onclick = () => showRules(closeCard); // over the landing page; OK goes back to it
 
 // ---- Boot: rejoin a room, follow a #CODE link, or resume a saved local game ----
 resize();
