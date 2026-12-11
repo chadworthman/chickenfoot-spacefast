@@ -1,0 +1,63 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import handler from '../site/handler.js';
+import * as E from '../site/lib/engine.js';
+
+const sql = new DatabaseSync(':memory:');
+const DB = { prepare(q) { let a = []; const st = { bind(...x) { a = x; return st; },
+  async run() { const r = sql.prepare(q.replace('MEDIUMTEXT', 'TEXT')).run(...a); return { meta: { changes: r.changes } }; },
+  async first() { return sql.prepare(q).get(...a) ?? null; } }; return st; } };
+const call = async (method, path, body) => {
+  const r = await handler.fetch(new Request('http://x' + path, { method, body: body && JSON.stringify(body) }), { DB });
+  return { status: r.status, ...(await r.json()) };
+};
+
+test('two phones and a computer play a round; hands stay private', async () => {
+  const a = await call('POST', '/api/room', { name: 'Ann' });
+  const b = await call('POST', `/api/room/${a.code}/join`, { name: 'Bob' });
+  assert.equal(b.room.seat, 1);
+  await call('POST', `/api/room/${a.code}/setup`, { token: a.token, cpus: [2], rounds: 1 });
+  assert.equal((await call('POST', `/api/room/${a.code}/setup`, { token: b.token, cpus: [] })).status, 403);
+  let r = (await call('POST', `/api/room/${a.code}/start`, { token: a.token })).room;
+  assert.equal(r.v.n, 3);
+  assert.equal(r.v.hand.length + 0 >= 13, true);
+  const late = await call('POST', `/api/room/${a.code}/join`, { name: 'Cat' });
+  assert.equal(late.error, 'already_started');
+  const tok = [a.token, b.token];
+  for (let i = 0; i < 3000; i++) {
+    const g = await call('GET', `/api/room/${a.code}?token=${tok[i % 2]}`);
+    const v = g.room.v;
+    assert.equal(v.hands, v.phase === 'play' ? null : v.hands);
+    assert.ok(!JSON.stringify(g.room).includes('token'));
+    if (v.phase !== 'play') break;
+    if (v.turn === i % 2 && v.me === i % 2) {
+      const act = E.activeEnds(v), m = v.hand.flatMap(t => act.filter(e => E.has(t, v.ends[e].v)).map(e => ({ t, e })))[0];
+      if (m) { const res = await call('POST', `/api/room/${a.code}/move`, { token: tok[i % 2], seq: v.seq, ...m }); assert.equal(res.status, 200, res.error); continue; }
+    }
+    // let the server's step timer pass
+    const row = sql.prepare('SELECT data FROM cf_rooms').get(); const d = JSON.parse(row.data); d.G.at = 0;
+    sql.prepare('UPDATE cf_rooms SET data = ?').run(JSON.stringify(d));
+  }
+  const end = await call('GET', `/api/room/${a.code}?token=${a.token}`);
+  assert.equal(end.room.v.phase, 'over');
+  assert.ok(end.room.v.hands);
+});
+
+test('rematch needs every person to agree', async () => {
+  const a = await call('POST', '/api/room', { name: 'Ann' });
+  const b = await call('POST', `/api/room/${a.code}/join`, { name: 'Bob' });
+  await call('POST', `/api/room/${a.code}/setup`, { token: a.token, cpus: [1], rounds: 1 });
+  await call('POST', `/api/room/${a.code}/start`, { token: a.token });
+  // finish the game quickly by editing the stored state
+  const row = sql.prepare('SELECT data FROM cf_rooms WHERE code = ?').get(a.code), d = JSON.parse(row.data);
+  E.endRound(d.G, 0); sql.prepare('UPDATE cf_rooms SET data = ? WHERE code = ?').run(JSON.stringify(d), a.code);
+  let r = (await call('POST', `/api/room/${a.code}/rematch`, { token: a.token, game: 1 })).room;
+  assert.equal(r.game, 1); assert.deepEqual(r.rematch, [0]); assert.equal(r.v.phase, 'over');
+  r = (await call('POST', `/api/room/${a.code}/rematch`, { token: a.token, game: 1 })).room;
+  assert.equal(r.game, 1, 'voting twice changes nothing');
+  r = (await call('GET', `/api/room/${a.code}?token=${b.token}`)).room;
+  assert.deepEqual(r.rematch, [0]);
+  r = (await call('POST', `/api/room/${a.code}/rematch`, { token: b.token, game: 1 })).room;
+  assert.equal(r.game, 2); assert.deepEqual(r.rematch, []); assert.equal(r.v.phase, 'play');
+});

@@ -1,0 +1,25 @@
+# Chickenfoot
+
+Double-nine Chickenfoot dominoes for 2–6 players: on one device against the computer (easy / medium / hard) or pass-and-play, or on everyone's own phone around a table with a 4-letter room code. Table chat on wide screens.
+
+Play: https://chickenfoot.space.fast/
+
+## Files
+- `site/index.html` — the page (canvas table, tiles, rack, cards). No build step.
+- `site/lib/engine.js` — the rules, board geometry and computer players. Edit this one.
+- `site/engine-server.js` — an exact copy of it for the server. Spacefast hides any file the handler imports, so the page needs its own copy. `node dev.mjs` re-syncs it on every save, and a test fails if they differ.
+- `site/handler.js` — online room server (Spacefast Functions + MySQL). The server deals and keeps hands private.
+- `site/sf.jsonc` — Spacefast config. `site/manifest.webmanifest`, `site/icon.svg`, `site/icons/` and `site/og.jpg` provide the home-screen app and the share preview.
+- `dev.mjs` — local dev server: static files + the room server on in-memory SQLite.
+- `test/` — `node --test test/`.
+- `docs/design.md` — rules and how things work.
+
+## Run locally
+```sh
+node dev.mjs          # http://localhost:8790 — open two tabs to play online against yourself
+```
+
+## Publish
+```sh
+sf publish site --space chickenfoot
+```

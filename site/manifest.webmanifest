@@ -1,0 +1,16 @@
+{
+  "name": "Chickenfoot",
+  "short_name": "Chickenfoot",
+  "description": "Double-nine Chickenfoot dominoes for 2 to 6. Play the hens, or everyone on their own phone around the table.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#2f6e4e",
+  "theme_color": "#24533b",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

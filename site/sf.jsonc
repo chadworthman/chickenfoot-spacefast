@@ -1,0 +1,4 @@
+{
+  // Static files (index.html, engine.js) are served as files; /api/* falls through to the room server in handler.js.
+  "runtime": { "kind": "functions", "entry": "handler.js" }
+}

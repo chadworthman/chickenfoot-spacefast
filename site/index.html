@@ -1,0 +1,960 @@
+<!doctype html>
+<html lang="en" data-theme="felt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Chickenfoot">
+<meta name="theme-color" content="#24533b">
+<title>Chickenfoot</title>
+<meta name="description" content="Double-nine Chickenfoot dominoes for 2 to 6. Play the hens, or everyone on their own phone around the table. No sign-up.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Chickenfoot">
+<meta property="og:title" content="Chickenfoot">
+<meta property="og:description" content="Double-nine dominoes for 2 to 6. Everyone on their own phone around the table, or you against the hens.">
+<meta property="og:url" content="https://chickenfoot.space.fast/">
+<meta property="og:image" content="https://chickenfoot.space.fast/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Chickenfoot: white dominoes with coloured dots on a green felt table">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="modulepreload" href="lib/engine.js">
+<script>try{const t=JSON.parse(localStorage.getItem('chickenfoot')||'{}').theme;if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<style>
+:root{--table:#2f6e4e;--glass:rgba(18,26,22,.55);--glassHi:rgba(255,255,255,.10);--text:#f1efe8;--muted:#b9c3bb;--accent:#ffcf4a;--card:#3a4440;--cardEdge:rgba(255,255,255,.14);--btn:rgba(255,255,255,.12);--btnOn:rgba(255,255,255,.28)}
+[data-theme=blue]{--table:#2c5b7c;--glass:rgba(16,24,34,.55)}
+[data-theme=wine]{--table:#7a3438;--glass:rgba(34,16,18,.55)}
+[data-theme=oak]{--table:#94653d;--glass:rgba(38,26,16,.55)}
+[data-theme=slate]{--table:#5a616b;--glass:rgba(24,26,30,.55)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--table);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#top{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 8px) 0 calc(env(safe-area-inset-left) + 8px);display:flex;flex-direction:column;gap:6px;pointer-events:none;z-index:2}
+#bar{display:flex;gap:6px;align-items:flex-start}
+#chips{flex:1;display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.chip{--c:#fff;display:flex;align-items:center;gap:7px;padding:6px 11px 6px 8px;border-radius:12px;background:var(--glass);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:inset 0 1px 0 var(--glassHi);font-size:14px;font-weight:650;transition:box-shadow .4s,opacity .4s;opacity:.82;min-width:0}
+.chip.on{opacity:1;box-shadow:inset 0 1px 0 var(--glassHi),0 0 0 2px var(--c),0 0 16px color-mix(in srgb,var(--c) 60%,transparent)}
+.chip i{width:11px;height:11px;border-radius:50%;background:var(--c);flex:none}
+.chip .nm{max-width:9ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip .ct{display:flex;align-items:center;gap:3px;color:var(--muted);font-variant-numeric:tabular-nums}
+.chip .ct:before{content:"";width:6px;height:11px;border-radius:2px;background:#f4f4f2;box-shadow:inset 0 -1px 0 #bbb}
+.chip .sc{font-variant-numeric:tabular-nums;font-weight:800;color:var(--accent);min-width:1.4em;text-align:right}
+.chip.out .ct{color:var(--accent)}
+.tool{pointer-events:auto;appearance:none;border:0;color:var(--text);background:var(--glass);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:inset 0 1px 0 var(--glassHi);border-radius:12px;min-width:44px;height:38px;font-size:18px;cursor:pointer;flex:none}
+#status{align-self:center;display:flex;gap:10px;align-items:center;padding:6px 14px;border-radius:999px;background:var(--glass);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);font-size:14px;font-weight:600;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity .3s}
+#status:empty{opacity:0}
+#status b{color:var(--accent)}
+#status .dim{color:var(--muted);font-weight:500}
+#overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.28);opacity:0;pointer-events:none;transition:opacity .3s;z-index:5;padding:16px}
+#overlay.show{opacity:1;pointer-events:auto}
+.card{background:color-mix(in srgb,var(--card) 88%,transparent);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border:1px solid var(--cardEdge);border-radius:20px;padding:22px 22px 20px;width:min(430px,100%);max-height:calc(100dvh - 32px);overflow:auto;box-shadow:0 24px 70px rgba(0,0,0,.4);touch-action:pan-y}
+.card h2{margin:0 0 4px;font-size:26px;letter-spacing:.01em}
+.card h2 small{font-size:14px;color:var(--muted);font-weight:600;margin-left:6px}
+.card p{margin:8px 0;line-height:1.45;color:var(--muted)}
+.card .lbl{margin:14px 0 6px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.card button{appearance:none;border:0;background:var(--btn);color:var(--text);font:inherit;font-weight:650;font-size:16px;min-height:46px;padding:0 16px;border-radius:12px;cursor:pointer}
+.card button.go{background:var(--accent);color:#2a2410;width:100%;margin-top:16px;font-size:17px}
+.card button.wide{width:100%}
+.card button:disabled{opacity:.4}
+.card .row{display:flex;gap:8px;margin-top:8px}.card .row>*{flex:1}
+.seg{display:flex;background:rgba(0,0,0,.18);border-radius:12px;padding:3px;gap:2px}
+.seg button{flex:1;min-height:40px;background:transparent;padding:0 6px;font-size:15px;border-radius:9px}
+.seg button.on{background:var(--btnOn)}
+.seat{display:flex;align-items:center;gap:8px;margin-top:6px}.seat i{width:12px;height:12px;border-radius:50%;flex:none}.seat .who{width:76px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.seat .seg{flex:1}
+.card input{-webkit-user-select:text;user-select:text;width:100%;font:600 18px/1.2 inherit;font-family:inherit;padding:11px 13px;border-radius:12px;border:1px solid var(--cardEdge);background:rgba(0,0,0,.2);color:var(--text)}
+#code{text-transform:uppercase;letter-spacing:.3em;text-align:center;font-family:ui-monospace,"SF Mono",monospace}
+.roomcode{font:800 52px/1 ui-monospace,"SF Mono",monospace;letter-spacing:.16em;color:var(--accent);text-align:center;margin:10px 0 4px;padding-left:.16em}
+.roster{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.roster span{display:flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;background:var(--btn);font-weight:650;font-size:14px}.roster i{width:10px;height:10px;border-radius:50%}
+.roster button{min-height:28px;padding:0 6px;font-size:13px;background:transparent;color:var(--muted)}
+table.sc{width:100%;border-collapse:collapse;margin-top:10px;font-variant-numeric:tabular-nums}
+table.sc td{padding:7px 4px;border-top:1px solid var(--cardEdge)}table.sc td:not(:first-child){text-align:right}
+table.sc tr.best td{color:var(--accent);font-weight:750}
+table.sc .tiles{display:flex;flex-wrap:wrap;gap:3px;justify-content:flex-end}
+.mini{display:inline-flex;flex-direction:column;align-items:center;justify-content:space-around;width:16px;height:30px;border-radius:3px;background:#fbfbfa;box-shadow:inset 0 -1px 0 #bbb;color:#333;font:700 10px/1 ui-monospace,monospace}
+.challenge{margin:10px 0 2px!important;padding:10px 14px;border-radius:12px;background:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--text)!important;font-size:17px;animation:pulse 1.6s ease-in-out 2}
+@keyframes pulse{50%{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 60%,transparent)}}
+.err{color:#ff9b8f;min-height:1.2em;margin-top:8px;font-size:14px}
+.rules li{margin:5px 0;color:var(--muted);line-height:1.4}.rules{padding-left:18px;margin:8px 0}
+.menu button{width:100%;margin-top:8px;text-align:left}
+.toast{position:fixed;left:50%;bottom:40%;transform:translateX(-50%);padding:10px 18px;border-radius:999px;background:var(--glass);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);font-weight:700;opacity:0;transition:opacity .4s;pointer-events:none;z-index:4}
+.toast.show{opacity:1}
+#chat{position:fixed;right:0;top:0;bottom:0;width:290px;display:none;flex-direction:column;background:var(--glass);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-left:1px solid var(--cardEdge);z-index:3;padding:calc(env(safe-area-inset-top) + 10px) 10px 10px}
+body.chat #chat{display:flex}
+#chat h3{margin:2px 4px 8px;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between;align-items:center}
+#chat h3 button{appearance:none;border:0;background:transparent;color:var(--muted);font-size:18px;cursor:pointer;padding:2px 6px}
+#log{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:2px 4px;touch-action:pan-y;-webkit-user-select:text;user-select:text}
+#log div{font-size:14px;line-height:1.35;overflow-wrap:anywhere}#log b{margin-right:5px}#log .sys{color:var(--muted);font-size:12px}
+#say{margin-top:8px;width:100%;font:500 15px/1.2 inherit;font-family:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--cardEdge);background:rgba(0,0,0,.22);color:var(--text);-webkit-user-select:text;user-select:text}
+#chatBtn{display:none;position:relative}body.canchat #chatBtn{display:block}
+#chatBtn .dot{position:absolute;top:6px;right:7px;width:9px;height:9px;border-radius:50%;background:var(--accent);display:none}#chatBtn.unread .dot{display:block}
+body.chat:not(.narrow) #top{right:290px}
+body.narrow #chat{top:auto;left:0;width:auto;height:min(60dvh,460px);border-left:0;border-top:1px solid var(--cardEdge);border-radius:18px 18px 0 0;padding:12px 12px calc(env(safe-area-inset-bottom) + 12px);z-index:6}
+#bubbles{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 120px);display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none;z-index:4;width:min(92vw,420px)}
+#bubbles div{padding:9px 14px;border-radius:16px;background:var(--glass);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:0 8px 24px rgba(0,0,0,.25);font-size:15px;line-height:1.35;max-width:100%;overflow-wrap:anywhere;opacity:0;transform:translateY(-6px);transition:opacity .35s,transform .35s;pointer-events:auto}
+#bubbles div.show{opacity:1;transform:none}#bubbles b{margin-right:6px}
+#landing{position:fixed;inset:0;display:none;z-index:4;pointer-events:none;padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 18px)}
+body.landing #landing{display:flex;align-items:flex-end;justify-content:center}
+body.landing #top{display:none}
+#landing .hero{pointer-events:auto;width:min(460px,100%);padding:26px 24px 22px;border-radius:24px;background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 24px 70px rgba(0,0,0,.35),inset 0 1px 0 var(--glassHi);animation:rise .9s cubic-bezier(.2,.7,.2,1) both}
+#landing h1{margin:0;font:800 clamp(44px,12vw,68px)/.95 -apple-system,BlinkMacSystemFont,"SF Pro Display",system-ui,sans-serif;letter-spacing:-.02em}
+#landing h1 span{color:#ff8a1f}
+#landing p{margin:12px 0 0;font-size:17px;line-height:1.45;color:var(--muted)}
+#landing .acts{display:flex;gap:8px;margin-top:20px}
+#landing button{appearance:none;border:0;font:inherit;font-weight:700;font-size:17px;min-height:52px;border-radius:14px;cursor:pointer;color:var(--text);background:var(--btn);padding:0 18px}
+#landing #lHost{flex:1.3;background:var(--accent);color:#2a2410}#landing #lPlay{flex:1}
+#landing .small{margin-top:12px;display:flex;justify-content:space-between;font-size:13px;color:var(--muted)}
+#landing .small button{min-height:32px;padding:0;background:transparent;font-size:13px;font-weight:600;color:var(--muted)}
+@keyframes rise{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+@media (orientation:landscape) and (min-width:800px){body.landing #landing{align-items:center;justify-content:flex-start;padding-left:max(5vw,24px)}}
+@media (prefers-reduced-motion:reduce){#landing .hero{animation:none}}
+@media (max-width:420px){.chip{font-size:13px;padding:5px 9px 5px 7px;gap:5px}.chip .nm{max-width:7ch}#status{font-size:13px}}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="top">
+  <div id="bar"><div id="chips"></div><button class="tool" id="chatBtn" aria-label="Chat">💬<span class="dot"></span></button><button class="tool" id="menuBtn" aria-label="Menu">☰</button></div>
+  <div id="status"></div>
+</div>
+<aside id="chat"><h3>Table talk <button id="chatX" aria-label="Hide chat">›</button></h3><div id="log"></div><input id="say" maxlength="200" placeholder="Say something…" autocomplete="off"></aside>
+<section id="landing"><div class="hero">
+  <h1>Chicken<span>foot</span></h1>
+  <p>Double-nine dominoes for 2 to 6. Everyone on their own phone around the table, or you against the hens.</p>
+  <div class="acts"><button id="lHost">Host a game</button><button id="lPlay">Play here</button></div>
+  <div class="small"><button id="lJoin">Have a code? Join</button><button id="lRules">How to play</button></div>
+</div></section>
+<div id="bubbles"></div>
+<div class="toast" id="toast"></div>
+<div id="overlay"><div class="card" id="card"></div></div>
+<script type="module">
+import * as E from './lib/engine.js';
+const $ = s => document.querySelector(s);
+const cv = $('#cv'), ctx = cv.getContext('2d');
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const SEATC = ['#ff8a1f', '#3d8bff', '#3fcf73', '#b57cff', '#ff5fa8', '#f2d94a'];
+const PIPC = [null, '#2a9be3', '#27a149', '#e0302a', '#8c5427', '#1b3da6', '#eaa200', '#9a3ec2', '#15181c', '#e5509a'];
+const LEVELS = ['Easy', 'Medium', 'Hard'];
+const CPU_NAMES = ['Henny', 'Clucky', 'Nugget', 'Pecky', 'Drumstick'];
+const THEMES = { felt: { kind: 'felt', rgb: [47, 110, 78] }, blue: { kind: 'felt', rgb: [44, 91, 124] }, wine: { kind: 'felt', rgb: [122, 52, 56] }, oak: { kind: 'wood', rgb: [148, 101, 61] }, slate: { kind: 'felt', rgb: [90, 97, 107] } };
+const THEME_NAMES = Object.keys(THEMES);
+
+// ---- Settings ----
+const saved = (() => { try { return JSON.parse(localStorage.getItem('chickenfoot') || '{}'); } catch { return {}; } })();
+const S = Object.assign({ theme: 'felt', muted: false, name: '', n: 4, kinds: ['you', 1, 1, 2, 1, 1], rounds: 10, net: null }, saved);
+if (!THEMES[S.theme]) S.theme = 'felt';
+const saveS = () => localStorage.setItem('chickenfoot', JSON.stringify(S));
+
+// ---- Tile sprites: white tiles with coloured drilled pips, built once at high resolution with mipmaps ----
+const TW = 168, TH = 336, RAD = 19;
+const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+const rr = (c, x, y, w, h, r) => { c.beginPath(); c.roundRect(x, y, w, h, r); };
+const GRID = [0.235, 0.5, 0.765];
+const PIPS = { 0: [], 1: [[1, 1]], 2: [[0, 0], [2, 2]], 3: [[0, 0], [1, 1], [2, 2]], 4: [[0, 0], [2, 0], [0, 2], [2, 2]] };
+PIPS[5] = [...PIPS[4], [1, 1]];
+PIPS[6] = [[0, 0], [0, 1], [0, 2], [2, 0], [2, 1], [2, 2]];
+PIPS[7] = [...PIPS[6], [1, 1]];
+PIPS[8] = [[0, 0], [1, 0], [2, 0], [0, 1], [2, 1], [0, 2], [1, 2], [2, 2]];
+PIPS[9] = [...PIPS[8], [1, 1]];
+const speckle = (() => { const c = mk(TW, TH), x = c.getContext('2d'); for (let i = 0; i < 900; i++) { x.fillStyle = Math.random() < .5 ? 'rgba(0,0,0,.025)' : 'rgba(255,255,255,.05)'; x.fillRect(Math.random() * TW, Math.random() * TH, 1.5, 1.5); } return c; })();
+function tileBody(c, back) {
+  rr(c, 0, 0, TW, TH, RAD); c.save(); c.clip();
+  let g = c.createLinearGradient(0, 0, TW * .6, TH);
+  g.addColorStop(0, '#ffffff'); g.addColorStop(.6, back ? '#f1f2f0' : '#f7f7f5'); g.addColorStop(1, back ? '#dcdedb' : '#e6e7e4');
+  c.fillStyle = g; c.fillRect(0, 0, TW, TH);
+  c.drawImage(speckle, 0, 0);
+  g = c.createLinearGradient(0, 0, TW * .9, TH * .55); g.addColorStop(0, 'rgba(255,255,255,.55)'); g.addColorStop(.5, 'rgba(255,255,255,0)');
+  c.fillStyle = g; c.fillRect(0, 0, TW, TH);
+  c.restore();
+}
+function tileRim(c) {
+  rr(c, 2, 2, TW - 4, TH - 4, RAD - 1.5);
+  const g = c.createLinearGradient(0, 0, TW, TH); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.5, 'rgba(255,255,255,.15)'); g.addColorStop(1, 'rgba(90,95,100,.45)');
+  c.lineWidth = 3.5; c.strokeStyle = g; c.stroke();
+  rr(c, .5, .5, TW - 1, TH - 1, RAD); c.lineWidth = 1.2; c.strokeStyle = 'rgba(70,74,80,.55)'; c.stroke();
+}
+function pip(c, x, y, r, col) {
+  c.beginPath(); c.arc(x + r * .14, y + r * .14, r * 1.1, 0, 7); c.fillStyle = 'rgba(255,255,255,.95)'; c.fill(); // lit lower lip
+  c.beginPath(); c.arc(x - r * .07, y - r * .07, r * 1.05, 0, 7); c.fillStyle = 'rgba(60,64,70,.42)'; c.fill(); // shaded upper lip
+  c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = col; c.fill();
+  let g = c.createRadialGradient(x + r * .3, y + r * .3, r * .1, x + r * .1, y + r * .1, r * 1.15);
+  g.addColorStop(0, 'rgba(255,255,255,.28)'); g.addColorStop(.55, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(0,0,0,.5)');
+  c.fillStyle = g; c.fill();
+}
+function makeFace(a, b) {
+  const cnv = mk(TW, TH), c = cnv.getContext('2d');
+  tileBody(c, false);
+  c.fillStyle = 'rgba(80,84,90,.5)'; c.fillRect(TW * .14, TH / 2 - 2.5, TW * .72, 3);       // engraved divider
+  c.fillStyle = 'rgba(255,255,255,.95)'; c.fillRect(TW * .14, TH / 2 + .5, TW * .72, 1.6);
+  const r = TW * .083;
+  [[a, 0], [b, TW]].forEach(([v, y0]) => { for (const [gx, gy] of PIPS[v]) pip(c, TW * GRID[gx], y0 + TW * GRID[gy], r, PIPC[v]); });
+  const pr = TW * .052, g = c.createRadialGradient(TW / 2 - pr * .35, TH / 2 - pr * .4, pr * .1, TW / 2, TH / 2, pr); // brass spinner pin
+  g.addColorStop(0, '#fff6cf'); g.addColorStop(.45, '#d2ab55'); g.addColorStop(1, '#6e5016');
+  c.beginPath(); c.arc(TW / 2, TH / 2, pr, 0, 7); c.fillStyle = g; c.fill(); c.lineWidth = 1; c.strokeStyle = 'rgba(60,40,10,.5)'; c.stroke();
+  tileRim(c);
+  return cnv;
+}
+function makeBack() {
+  const cnv = mk(TW, TH), c = cnv.getContext('2d');
+  tileBody(c, true);
+  c.save(); c.translate(TW / 2, TH / 2 + 26); c.lineCap = 'round'; // embossed chicken foot
+  for (const [col, off] of [['rgba(255,255,255,.95)', 1.5], ['rgba(110,115,120,.35)', 0]]) {
+    c.strokeStyle = col; c.lineWidth = 9; c.beginPath();
+    c.moveTo(off, 40 + off); c.lineTo(off, -20 + off);
+    for (const a of [-.62, 0, .62]) { c.moveTo(off, -20 + off); c.lineTo(Math.sin(a) * 52 + off, -20 - Math.cos(a) * 52 + off); }
+    c.stroke();
+  }
+  c.restore(); tileRim(c);
+  return cnv;
+}
+function mips(src) {
+  const out = [src]; let c = src;
+  while (c.width > 20) { const n = mk(c.width >> 1, c.height >> 1), x = n.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(c, 0, 0, n.width, n.height); out.push(n); c = n; }
+  return out;
+}
+const pickMip = (m, px) => { let i = 0; while (i + 1 < m.length && m[i + 1].width >= px) i++; return m[i]; };
+const FACES = [];
+const face = t => FACES[t] || (FACES[t] = mips(makeFace(...E.TILES[t])));
+const BACK = mips(makeBack());
+const EDGE = mips((() => { const c = mk(TW, TH), x = c.getContext('2d'); rr(x, 0, 0, TW, TH, RAD); const g = x.createLinearGradient(0, 0, TW, TH); g.addColorStop(0, '#d9dbd8'); g.addColorStop(1, '#9ea19f'); x.fillStyle = g; x.fill(); return c; })());
+const SHADOW = (() => { const p = 60, c = mk(TW + p * 2, TH + p * 2), x = c.getContext('2d'); x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 26; x.shadowOffsetX = 5000; rr(x, p - 5000, p, TW, TH, RAD); x.fill(); return c; })();
+
+// Draws a tile centred at (x,y), w px wide, image rotated by rot. Light comes from the top-left of the screen.
+function drawTile(c, x, y, w, rot, mip, o = {}) {
+  const lift = o.lift || 0, a = o.alpha ?? 1, h = w * 2, k = w / TW;
+  c.save(); c.globalAlpha = a * (.62 - lift * .2); c.translate(x + w * (.07 + lift * .35), y + w * (.11 + lift * .5)); c.rotate(rot);
+  c.drawImage(SHADOW, -SHADOW.width * k / 2, -SHADOW.height * k / 2, SHADOW.width * k, SHADOW.height * k); c.restore();
+  c.save(); c.globalAlpha = a; c.translate(x + w * .028, y + w * .05); c.rotate(rot); c.drawImage(pickMip(EDGE, w * DPR), -w / 2, -h / 2, w, h); c.restore();
+  c.save(); c.globalAlpha = a; c.translate(x, y); c.rotate(rot);
+  if (o.glow) { c.shadowColor = o.glow; c.shadowBlur = Math.max(8, w * .45); rr(c, -w / 2, -h / 2, w, h, w * .11); c.fillStyle = o.glow; c.fill(); c.shadowBlur = 0; }
+  c.drawImage(pickMip(mip, w * DPR), -w / 2, -h / 2, w, h);
+  if (o.dim) { rr(c, -w / 2, -h / 2, w, h, w * .11); c.fillStyle = `rgba(20,24,22,${o.dim})`; c.fill(); }
+  if (o.ring) { rr(c, -w / 2 - 2, -h / 2 - 2, w + 4, h + 4, w * .13); c.lineWidth = 2.5; c.strokeStyle = o.ring; c.shadowColor = o.ring; c.shadowBlur = 10; c.stroke(); }
+  c.restore();
+}
+
+// ---- Table surface (rebuilt on resize / theme change) ----
+let W = 0, H = 0, DPR = 1, TABLE = null;
+function noiseTile(th) {
+  const n = 256, c = mk(n, n), x = c.getContext('2d'), img = x.createImageData(n, n), d = img.data, [r, g, b] = th.rgb;
+  for (let i = 0; i < n * n; i++) { const v = (Math.random() - .5) * 16; d[i * 4] = r + v; d[i * 4 + 1] = g + v; d[i * 4 + 2] = b + v; d[i * 4 + 3] = 255; }
+  x.putImageData(img, 0, 0);
+  x.lineWidth = .6;
+  for (let i = 0; i < 1400; i++) { x.strokeStyle = Math.random() < .5 ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.06)'; const px = Math.random() * n, py = Math.random() * n, a = Math.random() * 7; x.beginPath(); x.moveTo(px, py); x.lineTo(px + Math.cos(a) * 5, py + Math.sin(a) * 5); x.stroke(); }
+  return c;
+}
+function woodTile(th) {
+  const w = 1024, plank = 150, h = plank * 4, c = mk(w, h), x = c.getContext('2d'), img = x.createImageData(w, h), d = img.data, [r, g, b] = th.rgb;
+  for (let p = 0; p < 4; p++) {
+    const ph = Math.random() * 99, ph2 = Math.random() * 99, tone = .9 + Math.random() * .18;
+    for (let y = p * plank; y < (p + 1) * plank; y++) for (let X = 0; X < w; X++) {
+      const yy = y + 9 * Math.sin(X / 170 + ph) + 4 * Math.sin(X / 41 + ph2 + y * .01);
+      const ring = .5 + .5 * Math.sin(yy * .42 + Math.sin(X / 300 + ph) * 3), fine = Math.random() * .06;
+      let k = tone * (.8 + .16 * ring - fine);
+      if (y % plank < 2) k *= .55;
+      const i = (y * w + X) * 4; d[i] = r * k; d[i + 1] = g * k; d[i + 2] = b * k; d[i + 3] = 255;
+    }
+  }
+  x.putImageData(img, 0, 0);
+  return c;
+}
+function buildTable() {
+  const th = THEMES[S.theme], c = mk(cv.width, cv.height), x = c.getContext('2d');
+  x.fillStyle = x.createPattern(th.kind === 'wood' ? woodTile(th) : noiseTile(th), 'repeat'); x.fillRect(0, 0, c.width, c.height);
+  let g = x.createRadialGradient(c.width * .45, c.height * .38, 0, c.width * .5, c.height * .45, Math.hypot(c.width, c.height) * .6);
+  g.addColorStop(0, 'rgba(255,250,230,.13)'); g.addColorStop(.5, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.42)');
+  x.fillStyle = g; x.fillRect(0, 0, c.width, c.height);
+  TABLE = c;
+  document.documentElement.dataset.theme = S.theme;
+  document.querySelector('meta[name=theme-color]').content = `rgb(${th.rgb.map(v => v * .75 | 0)})`;
+}
+
+// ---- View state (from the local game or the room server) ----
+let V = null;           // what this screen may see: E.viewOf()
+let mode = null;        // 'local' | 'online'
+let sel = null;         // selected hand tile
+let pending = null;     // my play, flying, until the state confirms it
+let markSince = 0;      // placed index since my last turn: others' new tiles get a coloured halo
+const flights = [];     // tiles in the air
+const hiddenPlaced = new Set(), hiddenHand = new Set();
+const cam = { x: 0, y: 0, s: 40 }, camT = { x: 0, y: 0, s: 40 };
+let zoom = null;        // {s, x, y} when the player has zoomed in
+
+const seatColor = s => SEATC[s % 6];
+const myTurn = () => V && V.phase === 'play' && V.me >= 0 && V.turn === V.me;
+function myMoves() {
+  if (!V || !V.hand || !myTurn()) return [];
+  const act = E.activeEnds(V);
+  return V.hand.flatMap(t => act.filter(e => E.has(t, V.ends[e].v)).map(e => ({ t, e })));
+}
+
+// ---- Layout ----
+let rack = { top: 0, h: 0, tiles: [] };
+let RIGHT = 0; // width taken by the chat panel
+function layoutRack() {
+  const W = innerWidth - RIGHT;
+  if (mode === 'demo') { rack = { top: H, h: 0, tiles: [], w: 40, rows: 0 }; return; }
+  const hand = V && V.hand ? sortHand(V.hand) : [], n = hand.length, padX = 10, AW = W - padX * 2;
+  const safeB = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sab')) || 0;
+  const maxH = H * (W < H ? .36 : .3), wmax = W < 600 ? 50 : 60;
+  let best = { rows: 1, per: Math.max(1, n), w: wmax };
+  if (n) {
+    best = null;
+    for (let rows = 1; rows <= 3; rows++) {
+      const per = Math.ceil(n / rows), gap = 5;
+      let w = Math.min(wmax, (AW - (per - 1) * gap) / per);
+      w = Math.min(w, ((maxH - 26) / rows - 12) / 2);
+      if (!best || w > best.w + .5) best = { rows, per, w };
+    }
+  }
+  const w = Math.floor(best.w), rowH = w * 2 + 12, h = (n ? best.rows * rowH : w * 2) + 26 + safeB;
+  const top = H - h, tiles = [];
+  hand.forEach((t, i) => {
+    const r = Math.floor(i / best.per), inRow = Math.min(best.per, n - r * best.per), gap = 5;
+    const rowW = inRow * w + (inRow - 1) * gap, x0 = (W - rowW) / 2 + w / 2;
+    tiles.push({ t, x: x0 + (i - r * best.per) * (w + gap), y: top + 16 + r * rowH + w, w });
+  });
+  rack = { top, h, tiles, w, rows: best.rows };
+}
+const sortHand = h => h.slice().sort((a, b) => { const [a0, a1] = E.TILES[a], [b0, b1] = E.TILES[b]; return (b1 - a1) || (b0 - a0); });
+function boardArea() {
+  if (mode === 'demo') return W > H && W >= 800 ? { x: W * .42, y: 30, w: W * .55, h: H - 60 } : { x: 10, y: 24, w: W - 20, h: H * .52 };
+  const t = $('#top').getBoundingClientRect().bottom + 6; return { x: 6, y: t, w: W - RIGHT - 12, h: rack.top - t - 6 }; }
+
+function fitCamera(snap) {
+  const BA = boardArea(), cap = Math.min(66, BA.h / 6.5, BA.w / 5);
+  const box = () => ({ x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity });
+  const add = (b, x, y, r) => { b.x0 = Math.min(b.x0, x - r); b.y0 = Math.min(b.y0, y - r); b.x1 = Math.max(b.x1, x + r); b.y1 = Math.max(b.y1, y + r); };
+  const fit = b => Math.min(BA.w / (b.x1 - b.x0 + .6), BA.h / (b.y1 - b.y0 + .6), cap);
+  if (!V || !V.placed.length) { camT.x = 0; camT.y = 0; camT.s = 40; }
+  else {
+    const all = box();
+    for (const p of V.placed) add(all, p.cx, p.cy, 1.05);
+    for (const e of V.ends) add(all, e.x + Math.cos(e.th) * 1.6, e.y + Math.sin(e.th) * 1.6, .9);
+    let b = all, s = fit(all);
+    // Board too big to read? On my turn, frame just the places I can play (or where the picked-up tile goes).
+    if (s < 42 && myTurn()) {
+      const f = box(), spots = ghosts.length ? ghosts.map(g => [g.pl.cx, g.pl.cy])
+        : [...new Set(myMoves().map(m => m.e))].map(e => { const n = V.ends[e]; return [n.x + Math.cos(n.th), n.y + Math.sin(n.th)]; });
+      for (const [x, y] of spots) add(f, x, y, 2.2);
+      if (spots.length) { const fs = fit(f); if (fs > s) { b = f; s = Math.min(fs, 54); } }
+    }
+    camT.s = Math.max(5, s); camT.x = (b.x0 + b.x1) / 2; camT.y = (b.y0 + b.y1) / 2;
+  }
+  if (zoom) { camT.s = zoom.s; camT.x = zoom.x; camT.y = zoom.y; }
+  if (snap || reduceMotion) Object.assign(cam, camT);
+  kick();
+}
+const w2s = (x, y) => { const BA = boardArea(); return [BA.x + BA.w / 2 + (x - cam.x) * cam.s, BA.y + BA.h / 2 + (y - cam.y) * cam.s]; };
+const s2w = (x, y) => { const BA = boardArea(); return [(x - BA.x - BA.w / 2) / cam.s + cam.x, (y - BA.y - BA.h / 2) / cam.s + cam.y]; };
+const imgRot = p => p.ang - Math.PI / 2 + (p.top === E.TILES[p.t][0] ? 0 : Math.PI);
+
+function resize() {
+  DPR = Math.min(3, devicePixelRatio || 1); W = innerWidth; H = innerHeight;
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  buildTable(); layoutRack(); fitCamera(true);
+}
+
+// ---- Rendering: only while something moves; idle costs nothing ----
+let raf = 0, lastT = 0;
+function kick() { if (!raf) raf = requestAnimationFrame(frame); }
+function frame(now) {
+  raf = 0;
+  const dt = Math.min(64, now - (lastT || now)); lastT = now;
+  const k = 1 - Math.exp(-dt / 420); // slow, smooth glide
+  let moving = false;
+  for (const key of ['x', 'y', 's']) {
+    const d = camT[key] - cam[key];
+    if (Math.abs(d) > (key === 's' ? .02 : .002)) { cam[key] += d * k; moving = true; } else cam[key] = camT[key];
+  }
+  render(now);
+  if (moving || flights.length) kick(); else lastT = 0;
+}
+function render(now) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(TABLE, 0, 0);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.imageSmoothingQuality = 'high';
+  if (V) {
+    const chickenIdx = V.ends.some(e => e.kind === 'toe') ? lastDoubleIdx() : V.ends.some(e => e.kind === 'spoke') ? 0 : -1;
+    V.placed.forEach((p, i) => {
+      if (hiddenPlaced.has(i)) return;
+      const [x, y] = w2s(p.cx, p.cy);
+      const halo = mode !== 'demo' && i >= markSince && i > 0 && p.seat !== V.me && V.phase === 'play' ? seatColor(p.seat) : null;
+      drawTile(ctx, x, y, cam.s, imgRot(p), face(p.t), { glow: halo, ring: i === chickenIdx ? '#ffcf4a' : null });
+    });
+    if (pending && pending.landed) { const [x, y] = w2s(pending.pl.cx, pending.pl.cy); drawTile(ctx, x, y, cam.s, imgRot({ ...pending.pl, t: pending.t }), face(pending.t)); }
+    drawGhosts();
+    if (mode !== 'demo') drawRack();
+  }
+  drawFlights(now);
+}
+function lastDoubleIdx() { for (let i = V.placed.length - 1; i > 0; i--) if (E.isDouble(V.placed[i].t)) return i; return -1; }
+
+let ghosts = [];
+function computeGhosts() {
+  const had = ghosts.length;
+  ghosts = [];
+  if (sel != null && !pending) for (const m of myMoves()) if (m.t === sel) ghosts.push({ ...m, pl: E.placement(V, m.e, m.t) });
+  if (had || ghosts.length) fitCamera(false);
+}
+function drawGhosts() {
+  for (const g of ghosts) {
+    const [x, y] = w2s(g.pl.cx, g.pl.cy);
+    drawTile(ctx, x, y, cam.s, imgRot({ ...g.pl, t: g.t }), face(g.t), { alpha: g === hoverGhost ? .9 : .55, ring: '#ffcf4a' });
+  }
+}
+function drawRack() {
+  const { top, h } = rack, W = innerWidth - RIGHT;
+  // Walnut rack: a back board and a lip in front of each row
+  let g = ctx.createLinearGradient(0, top, 0, H);
+  g.addColorStop(0, 'rgba(58,38,24,.0)'); g.addColorStop(.12, 'rgba(58,38,24,.72)'); g.addColorStop(1, 'rgba(36,23,14,.9)');
+  ctx.fillStyle = g; ctx.fillRect(0, top - 6, W, h + 6);
+  const moves = myMoves(), playable = new Set(moves.map(m => m.t)), mine = myTurn();
+  if (!V.hand) {
+    ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.font = '600 15px -apple-system,system-ui,sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(V.phase === 'play' ? 'Hand hidden — pass the device' : '', W / 2, top + h / 2);
+    return;
+  }
+  const rows = new Set();
+  for (const r of rack.tiles) {
+    if (hiddenHand.has(r.t) || (pending && pending.t === r.t) || (drag && drag.t === r.t && drag.moved)) { rows.add(r.y); continue; }
+    rows.add(r.y);
+    const isSel = r.t === sel, can = playable.has(r.t);
+    const lift = isSel ? r.w * .42 : mine && can ? r.w * .16 : 0;
+    drawTile(ctx, r.x, r.y - lift, r.w, 0, face(r.t), { lift: isSel ? .5 : 0, dim: mine && !can ? .13 : 0, ring: isSel ? '#ffcf4a' : newTiles.has(r.t) ? 'rgba(255,255,255,.9)' : null });
+  }
+  for (const y of rows) { // lip
+    const ly = y + rack.w + 2;
+    g = ctx.createLinearGradient(0, ly, 0, ly + 10); g.addColorStop(0, '#8a5a36'); g.addColorStop(.35, '#6b4329'); g.addColorStop(1, '#3d2515');
+    ctx.fillStyle = g; ctx.fillRect(4, ly, W - 8, 10);
+    ctx.fillStyle = 'rgba(255,230,200,.25)'; ctx.fillRect(4, ly, W - 8, 1);
+  }
+}
+const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+function drawFlights(now) {
+  for (let i = flights.length - 1; i >= 0; i--) {
+    const f = flights[i], u = Math.min(1, Math.max(0, (now - f.t0) / f.dur));
+    if (now < f.t0) { continue; }
+    const a = f.from(), b = f.to(), e = ease(u), arc = Math.sin(u * Math.PI);
+    let dr = b.rot - a.rot; while (dr > Math.PI) dr -= 2 * Math.PI; while (dr < -Math.PI) dr += 2 * Math.PI;
+    const w = a.w + (b.w - a.w) * e;
+    drawTile(ctx, a.x + (b.x - a.x) * e, a.y + (b.y - a.y) * e - arc * 18, w * (1 + arc * .12), a.rot + dr * e, f.mip, { lift: arc * .8 });
+    if (u >= 1) { flights.splice(i, 1); f.done && f.done(); }
+  }
+}
+function fly(mip, from, to, delay = 0, done) {
+  if (reduceMotion) { done && done(); return; }
+  flights.push({ mip, from, to, t0: performance.now() + delay, dur: 420, done }); kick();
+}
+const fixed = p => () => p;
+function chipPos(s) {
+  if (mode === 'demo') return { x: [0, W, W / 2, 0][s % 4] || W / 2, y: [H * .3, H * .3, -40, H * .6][s % 4], w: 30, rot: 0 };
+  const el = document.querySelector(`.chip[data-s="${s}"]`);
+  if (!el) return { x: W / 2, y: 40, w: 10, rot: 0 };
+  const r = el.getBoundingClientRect(); return { x: r.left + 14, y: r.top + r.height / 2, w: 9, rot: 0 };
+}
+const bonePos = () => ({ x: W / 2, y: boardArea().y + 10, w: 12, rot: 0 });
+function boardPos(p, t) { return () => { const [x, y] = w2s(p.cx, p.cy); return { x, y, w: cam.s, rot: imgRot({ ...p, t }) }; }; }
+function rackPos(t) { return () => { const r = rack.tiles.find(r => r.t === t); return r ? { x: r.x, y: r.y, w: r.w, rot: 0 } : bonePos(); }; }
+
+// ---- Applying a new view: animate what changed ----
+let newTiles = new Set();
+function setView(nv) {
+  const ov = V; V = nv;
+  if (!ov || ov.round !== nv.round || nv.seq < ov.seq || nv.placed.length < ov.placed.length || (nv.game ?? 0) !== (ov.game ?? 0) || ov.me !== nv.me) {
+    hiddenPlaced.clear(); hiddenHand.clear(); flights.length = 0; pending = null; sel = null; zoom = null; newTiles = new Set();
+    markSince = nv.placed.length;
+    layoutRack(); computeGhosts(); fitCamera(!ov || ov.round !== nv.round); updateHud(); return;
+  }
+  if (pending && nv.placed.some(p => p.t === pending.t) && !nv.placed.slice(ov.placed.length).some(p => p.t === pending.t)) pending = null;
+  let delay = 0, sound = false;
+  for (let i = ov.placed.length; i < nv.placed.length; i++) {
+    const p = nv.placed[i];
+    if (pending && pending.t === p.t) { pending = null; continue; }
+    hiddenPlaced.add(i);
+    const from = p.seat === nv.me ? rackPos(p.t) : fixed(chipPos(p.seat));
+    fly(face(p.t), from, boardPos(p, p.t), delay, () => { hiddenPlaced.delete(i); sfx('clack'); });
+    delay += 260; sound = true;
+  }
+  if (nv.hand && ov.hand) {
+    const had = new Set(ov.hand);
+    const got = nv.hand.filter(t => !had.has(t));
+    layoutRack();
+    for (const t of got) { hiddenHand.add(t); newTiles.add(t); fly(face(t), fixed(bonePos()), rackPos(t), delay, () => { hiddenHand.delete(t); sfx('slide'); }); delay += 200; }
+  } else layoutRack();
+  nv.counts.forEach((c, s) => { if (s !== nv.me && c > ov.counts[s]) { fly(BACK, fixed(bonePos()), fixed(chipPos(s)), delay, () => sfx('slide')); delay += 200; } });
+  if (nv.me >= 0 && ov.turn === nv.me && nv.turn !== nv.me) markSince = nv.placed.length;
+  if (sel != null && !(nv.hand || []).includes(sel)) sel = null;
+  computeGhosts(); fitCamera(false); updateHud();
+  if (nv.phase !== 'play' && ov.phase === 'play') setTimeout(() => showRoundCard(), reduceMotion ? 0 : delay + 600);
+}
+
+// ---- HUD ----
+function seatName(s) { return V.me === s && mode === 'online' ? 'You' : V.seats[s].name; }
+function updateHud() {
+  const chips = $('#chips');
+  if (!V) { chips.innerHTML = ''; $('#status').innerHTML = ''; return; }
+  const tot = E.totals(V);
+  chips.innerHTML = V.seats.map((st, s) => `<div class="chip${V.phase === 'play' && V.turn === s ? ' on' : ''}" data-s="${s}" style="--c:${seatColor(s)}"><i></i><span class="nm">${esc(seatName(s))}</span><span class="ct">${V.counts[s]}</span><span class="sc">${tot[s]}</span></div>`).join('');
+  $('#status').innerHTML = statusText();
+}
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+function statusText() {
+  const v = V, info = `<span class="dim">R${v.round + 1}/${v.rounds} · ${v.bone} left</span>`;
+  if (v.phase !== 'play') return info;
+  const toes = v.ends.filter(e => e.kind === 'toe').length, spokes = v.ends.filter(e => e.kind === 'spoke').length;
+  const need = spokes ? `${spokes} more on the ${v.double}-${v.double}` : toes ? `Cover the ${chickenVal()}s · ${toes} to go` : '';
+  let who;
+  if (myTurn()) who = myMoves().length ? '<b>Your turn</b>' : v.bone && !v.drew ? '<b>No play</b> · drawing' : '<b>No play</b> · passing';
+  else who = `${esc(seatName(v.turn))}'s turn`;
+  const last = v.last && v.last.seat != null && v.last.seat !== v.me && v.last.kind !== 'play' ? `<span class="dim">${esc(v.seats[v.last.seat].name)} ${v.last.kind === 'draw' ? 'drew' : 'passed'}</span>` : '';
+  return [who, need && `<span>${need}</span>`, last, info].filter(Boolean).join(' · ');
+}
+function chickenVal() { const e = V.ends.find(e => e.kind === 'toe'); return e ? e.v : ''; }
+let toastT = 0;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 1800); }
+
+// ---- Sound: synthesised once into buffers ----
+let AC = null; const BUF = {};
+function audio() {
+  if (AC || S.muted) return; try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; }
+  const sr = AC.sampleRate, mkb = (sec, fn) => { const b = AC.createBuffer(1, sec * sr | 0, sr), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = fn(i / sr); return b; };
+  let lp = 0;
+  BUF.clack = mkb(.12, t => Math.exp(-t / .006) * (Math.sin(2 * Math.PI * 2450 * t) * .45 + Math.sin(2 * Math.PI * 3900 * t) * .25) + Math.exp(-t / .022) * Math.sin(2 * Math.PI * 820 * t) * .35 + Math.exp(-t / .0025) * (Math.random() * 2 - 1) * .5);
+  BUF.slide = mkb(.16, t => { lp += ((Math.random() * 2 - 1) - lp) * .18; return lp * Math.sin(Math.PI * Math.min(1, t / .16)) * .5; });
+}
+function sfx(name, vol = .55) {
+  if (S.muted || !AC || !BUF[name]) return;
+  const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = BUF[name]; s.playbackRate.value = .9 + Math.random() * .2; g.gain.value = vol;
+  s.connect(g).connect(AC.destination); s.start();
+}
+
+// ---- Input: tap a tile then a glowing spot, or drag it there. Double-tap the board to zoom. ----
+let drag = null, hoverGhost = null, lastTap = 0, pan = null, handTap = null;
+function hitRack(x, y) { return rack.tiles.find(r => Math.abs(x - r.x) <= r.w / 2 + 2 && y >= r.y - r.w - r.w * .45 && y <= r.y + r.w); }
+function hitGhost(x, y, slack = 0) {
+  const [wx, wy] = s2w(x, y);
+  let best = null, bd = Infinity;
+  for (const g of ghosts) {
+    const dx = wx - g.pl.cx, dy = wy - g.pl.cy, ca = Math.cos(g.pl.ang), sa = Math.sin(g.pl.ang);
+    const u = Math.abs(dx * ca + dy * sa), v = Math.abs(-dx * sa + dy * ca);
+    if (u <= 1.15 + slack && v <= .65 + slack) { const d = Math.hypot(dx, dy); if (d < bd) { bd = d; best = g; } }
+  }
+  return best;
+}
+const touches = new Map(); let pinch = null;
+function pinchUpdate() {
+  const [a, b] = [...touches.values()], d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+  if (!pinch) { const [wx, wy] = s2w(mx, my); pinch = { d0: d, s0: cam.s, wx, wy }; drag = null; pan = null; return; }
+  const sNew = Math.max(8, Math.min(110, pinch.s0 * d / pinch.d0)), BA = boardArea();
+  zoom = { s: sNew, x: pinch.wx - (mx - BA.x - BA.w / 2) / sNew, y: pinch.wy - (my - BA.y - BA.h / 2) / sNew };
+  fitCamera(true);
+}
+cv.addEventListener('pointerdown', ev => {
+  audio();
+  if (!V) return;
+  const x = ev.clientX, y = ev.clientY;
+  if (ev.pointerType === 'touch' && y < rack.top) { touches.set(ev.pointerId, { x, y }); if (touches.size === 2) { pinchUpdate(); return; } }
+  if (pinch) return;
+  const r = y > rack.top - 30 ? hitRack(x, y) : null;
+  if (r && myTurn() && !pending) { drag = { t: r.t, x0: x, y0: y, x, y, moved: false }; cv.setPointerCapture(ev.pointerId); return; }
+  if (zoom && y < rack.top) { pan = { x, y, cx: zoom.x, cy: zoom.y }; cv.setPointerCapture(ev.pointerId); }
+});
+cv.addEventListener('pointermove', ev => {
+  if (touches.has(ev.pointerId)) { touches.set(ev.pointerId, { x: ev.clientX, y: ev.clientY }); if (touches.size === 2) { pinchUpdate(); return; } }
+  if (pinch) return;
+  if (pan) { const dx = (ev.clientX - pan.x) / cam.s, dy = (ev.clientY - pan.y) / cam.s; if (Math.hypot(ev.clientX - pan.x, ev.clientY - pan.y) > 6) pan.moved = true; zoom.x = pan.cx - dx; zoom.y = pan.cy - dy; fitCamera(true); return; }
+  if (!drag) return;
+  drag.x = ev.clientX; drag.y = ev.clientY;
+  if (!drag.moved && Math.hypot(drag.x - drag.x0, drag.y - drag.y0) > 8) { drag.moved = true; sel = drag.t; computeGhosts(); }
+  if (drag.moved) { hoverGhost = hitGhost(drag.x, drag.y - 30, .9); kick(); renderDrag(); }
+});
+function renderDrag() { render(performance.now()); if (drag && drag.moved) { const r = rack.tiles.find(r => r.t === drag.t); if (r) drawTile(ctx, drag.x, drag.y - 30, Math.max(r.w, cam.s), 0, face(drag.t), { lift: 1 }); } }
+cv.addEventListener('pointerup', ev => {
+  touches.delete(ev.pointerId);
+  if (pinch) { if (touches.size < 2) { pinch = null; lastTap = 0; } return; }
+  const x = ev.clientX, y = ev.clientY;
+  if (pan) { const moved = pan.moved; pan = null; if (moved) return; }
+  if (drag) {
+    const d = drag; drag = null;
+    if (d.moved) { const g = hoverGhost; hoverGhost = null; if (g) commit(g); else { kick(); } return; }
+    // tap on a hand tile; a quick second tap plays it as close to the centre as it can go
+    const quick = handTap && handTap.t === d.t && performance.now() - handTap.at < 380;
+    handTap = { t: d.t, at: performance.now() };
+    if (quick && sel === d.t && ghosts.length) { commit(ghosts.reduce((a, b) => Math.hypot(b.pl.cx, b.pl.cy) < Math.hypot(a.pl.cx, a.pl.cy) ? b : a)); handTap = null; return; }
+    if (sel === d.t) { sel = null; computeGhosts(); kick(); return; }
+    sel = d.t; computeGhosts();
+    const uniq = new Set(ghosts.map(g => Math.round(g.pl.cx * 10) + ',' + Math.round(g.pl.cy * 10)));
+    if (ghosts.length && uniq.size === 1) { commit(ghosts[0]); return; }
+    if (!ghosts.length) { toast('That one doesn’t fit yet'); sel = null; }
+    kick(); return;
+  }
+  if (y < rack.top) {
+    const g = hitGhost(x, y, .15);
+    if (g) { commit(g); return; }
+    const now = performance.now();
+    if (now - lastTap < 320) { // double-tap: zoom in here / back out
+      if (zoom) zoom = null; else { const [wx, wy] = s2w(x, y); zoom = { s: Math.min(70, cam.s * 2.2), x: wx, y: wy }; }
+      fitCamera(false); lastTap = 0; return;
+    }
+    lastTap = now;
+    if (sel != null) { sel = null; computeGhosts(); kick(); }
+  }
+});
+cv.addEventListener('pointercancel', ev => { touches.delete(ev.pointerId); if (touches.size < 2) pinch = null; drag = null; pan = null; hoverGhost = null; kick(); });
+
+function commit(g) {
+  sel = null; ghosts = []; hoverGhost = null;
+  const r = rack.tiles.find(r => r.t === g.t);
+  pending = { t: g.t, e: g.e, pl: g.pl, landed: false };
+  const from = r ? { x: r.x, y: r.y - r.w * .4, w: r.w, rot: 0 } : bonePos();
+  const done = () => { if (pending && pending.t === g.t) pending.landed = true; sfx('clack'); kick(); };
+  if (reduceMotion) done(); else flights.push({ mip: face(g.t), from: fixed(from), to: boardPos(g.pl, g.t), t0: performance.now(), dur: 360, done });
+  markSince = Infinity; kick();
+  if (mode === 'local') setTimeout(() => localPlay(g.t, g.e), reduceMotion ? 0 : 380);
+  else netMove(g.t, g.e);
+}
+
+// ======================= Local game (this device) =======================
+let G = null, revealed = -1, localTimer = 0;
+const humansIn = g => g.seats.filter(s => s.kind === 'human').length;
+function localView() {
+  const single = humansIn(G) === 1, h = G.seats.findIndex(s => s.kind === 'human');
+  const me = single ? h : (G.phase !== 'play' ? -1 : G.seats[G.turn].kind === 'human' && revealed === G.turn ? G.turn : -1);
+  return structuredClone(E.viewOf(G, me)); // a copy: the diff in setView needs the old view untouched
+}
+const saveG = () => { try { localStorage.setItem('chickenfoot-game', JSON.stringify(G)); } catch { } };
+function startLocal() {
+  const seats = [];
+  for (let s = 0; s < S.n; s++) {
+    const k = S.kinds[s];
+    if (s === 0) seats.push({ name: S.name || 'You', kind: 'human' });
+    else if (k === 'human') seats.push({ name: 'Player ' + (s + 1), kind: 'human' });
+    else seats.push({ name: CPU_NAMES[s - 1], kind: 'cpu', level: k });
+  }
+  leaveNet(true);
+  G = E.newGame(seats, S.rounds); G.game = Date.now();
+  mode = 'local'; revealed = -1; V = null; saveG(); closeCard();
+  localStep();
+}
+function localPush() { const v = localView(); v.game = G.game; setView(v); }
+function localStep() {
+  clearTimeout(localTimer);
+  if (mode !== 'local' || !G) return;
+  localPush();
+  if (G.phase !== 'play') return;
+  const seat = G.seats[G.turn];
+  if (seat.kind === 'human' && humansIn(G) > 1 && revealed !== G.turn) { showPassCard(); return; }
+  const need = E.needs(G);
+  if (seat.kind === 'human' && need === 'play') return; // waiting for a tap
+  localTimer = setTimeout(() => { E.autoStep(G); saveG(); localStep(); }, seat.kind === 'cpu' ? E.STEP_MS : 750);
+}
+function localPlay(t, e) {
+  try { E.play(G, G.turn, t, e); } catch { pending = null; kick(); return; }
+  if (humansIn(G) > 1) revealed = -1;
+  saveG(); localStep();
+}
+function showPassCard() {
+  localPush();
+  const s = G.turn;
+  card(`<h2>${esc(G.seats[s].name)}</h2><p>Your turn. Others look away.</p><button class="go" id="ready">Show my tiles</button>`);
+  $('#ready').onclick = () => { revealed = s; closeCard(); localStep(); };
+}
+
+// ======================= Online game (each phone its own hand) =======================
+let net = null, pollT = 0, wake = null, lastVotes = '';
+async function api(path, body) {
+  const res = await fetch('/api/room' + path, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {});
+  let j = {}; try { j = await res.json(); } catch { }
+  if (!res.ok && !j.room) throw Object.assign(new Error(j.error || 'network'), { code: j.error });
+  return j;
+}
+function netSave() { S.net = net ? { code: net.code, token: net.token } : null; saveS(); }
+async function netCreate() {
+  const name = ($('#nm') && $('#nm').value.trim()) || S.name || 'Player'; S.name = name; saveS();
+  try { const j = await api('', { name }); net = { code: j.code, token: j.token, ver: null }; netSave(); onRoom(j.room); history.replaceState(null, '', '#' + j.code); }
+  catch (e) { showErr(e); }
+}
+async function netJoin(code, quiet) {
+  code = String(code || '').toUpperCase().replace(/[^A-Z]/g, '');
+  if (code.length !== 4) { showErr({ message: 'Enter the 4-letter code' }); return; }
+  const name = ($('#nm') && $('#nm').value.trim()) || S.name || 'Player'; S.name = name; saveS();
+  const token = S.net && S.net.code === code ? S.net.token : undefined;
+  try { const j = await api(`/${code}/join`, { name, token }); net = { code, token: j.token, ver: null }; netSave(); onRoom(j.room); history.replaceState(null, '', '#' + code); }
+  catch (e) { if (quiet) { S.net = null; saveS(); showHome(); } else showErr(e); }
+}
+function showErr(e) { const el = $('#err'); if (el) el.textContent = ({ no_such_room: 'No room with that code', room_full: 'That room is full', already_started: 'That game already started', room_closed: 'That room has closed' })[e.code] || e.message || 'Something went wrong'; }
+function onRoom(room) {
+  if (!net) return;
+  net.room = room; net.ver = room.ver;
+  updateChat();
+  if (room.leftBy) { clearTimeout(pollT); card(`<h2>Game over</h2><p>${esc(room.leftBy)} left the game.</p><button class="go" id="home">OK</button>`); $('#home').onclick = () => { leaveNet(true); showHome(); }; return; }
+  if (!room.started) { mode = 'online'; V = null; updateHud(); kick(); showLobby(); }
+  else {
+    if (mode !== 'online' || $('#card').dataset.k === 'lobby') closeCard();
+    mode = 'online'; clearTimeout(localTimer);
+    const v = room.v; v.game = room.game;
+    if (pending && v.placed.length && v.placed[v.placed.length - 1].t !== pending.t && !v.placed.some(p => p.t === pending.t) && v.seq !== V?.seq) { /* still waiting */ }
+    setView(v);
+    if (v.phase === 'play' && $('#card').dataset.k === 'round') closeCard();
+    const vk = v.phase === 'over' ? room.game + ':' + (room.rematch || []).join(',') : '';
+    if (vk && vk !== lastVotes) {
+      const fresh = (room.rematch || []).filter(s => s !== room.seat && !(lastVotes.split(':')[1] || '').split(',').includes(String(s)));
+      if (fresh.length && !(room.rematch || []).includes(room.seat)) { toast(`${room.names[fresh[0]]} wants a rematch!`); sfx('clack', .4); }
+      if ($('#card').dataset.k === 'round') showRoundCard();
+    }
+    lastVotes = vk;
+    keepAwake();
+  }
+  schedulePoll();
+}
+function schedulePoll() {
+  clearTimeout(pollT);
+  if (!net || document.hidden) return;
+  const r = net.room, v = r && r.v;
+  const ms = !r || !r.started ? 1200 : v.phase !== 'play' ? 1500 : v.turn === v.me && myMoves().length ? 2500 : 650;
+  pollT = setTimeout(poll, ms);
+}
+async function poll() {
+  if (!net) return;
+  try {
+    const j = await api(`/${net.code}?token=${encodeURIComponent(net.token)}&v=${net.ver ?? ''}`);
+    if (!j.same && j.room) onRoom(j.room); else schedulePoll();
+  } catch (e) { if (e.code === 'no_such_room') { leaveNet(true); showHome(); toast('That room has closed'); } else schedulePoll(); }
+}
+async function netMove(t, e) {
+  try { const j = await api(`/${net.code}/move`, { token: net.token, seq: V.seq, t, e }); onRoom(j.room); }
+  catch (err) { pending = null; toast('Missed — try again'); poll(); kick(); }
+}
+async function netAct(action, extra = {}) { try { const j = await api(`/${net.code}/${action}`, { token: net.token, ...extra }); if (j.room) onRoom(j.room); } catch (e) { showErr(e); } }
+function leaveNet(silent) {
+  clearTimeout(pollT);
+  if (net && !silent) api(`/${net.code}/leave`, { token: net.token }).catch(() => { });
+  if (net) { net = null; netSave(); history.replaceState(null, '', location.pathname); }
+  bubbled = null; sheetOpen = false;
+  updateChat();
+  if (wake) { wake.release().catch(() => { }); wake = null; }
+}
+async function keepAwake() { try { if (!wake && navigator.wakeLock && !document.hidden) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } } catch { } }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && net) { poll(); keepAwake(); } });
+
+// ---- Chat (online, wide screens): a side panel that collapses to a button ----
+const wideScreen = () => innerWidth >= 900 && matchMedia('(pointer: fine)').matches;
+let chatSeen = 0, chatOpen = S.chatOpen ?? true, sheetOpen = false, bubbled = null;
+function updateChat() {
+  const can = mode === 'online' && !!net, wide = wideScreen();
+  document.body.classList.toggle('canchat', can);
+  document.body.classList.toggle('narrow', !wide);
+  const open = can && (wide ? chatOpen : sheetOpen);
+  const right = open && wide ? 290 : 0;
+  document.body.classList.toggle('chat', open);
+  if (right !== RIGHT) { RIGHT = right; layoutRack(); fitCamera(true); }
+  $('#chatX').textContent = wide ? '›' : '✕';
+  if (!can || !net.room) return;
+  const chat = net.room.chat || [], log = $('#log'), key = chat.length + ':' + (chat[chat.length - 1]?.at || 0);
+  if (log.dataset.n !== key) {
+    const stick = log.scrollTop + log.clientHeight >= log.scrollHeight - 20;
+    log.innerHTML = chat.length ? chat.map(m => `<div><b style="color:${seatColor(m.s)}">${esc(m.n)}</b>${esc(m.text)}</div>`).join('') : '<div class="sys">Say hi to the table.</div>';
+    log.dataset.n = key;
+    if (stick) log.scrollTop = log.scrollHeight;
+  }
+  const last = chat.length ? chat[chat.length - 1].at : 0;
+  if (bubbled == null) bubbled = last; // don't replay old lines after a reload
+  if (open) { chatSeen = last; bubbled = last; }
+  else for (const m of chat) if (m.at > bubbled) { bubbled = m.at; if (m.s !== net.room.seat) bubble(m); }
+  $('#chatBtn').classList.toggle('unread', !open && last > chatSeen && chat[chat.length - 1].s !== net.room.seat);
+}
+// A message pops up over the table for a few seconds when the chat is closed.
+function bubble(m) {
+  const box = $('#bubbles'), el = document.createElement('div');
+  el.innerHTML = `<b style="color:${seatColor(m.s)}">${esc(m.n)}</b>${esc(m.text)}`;
+  el.onclick = () => $('#chatBtn').click();
+  box.appendChild(el); while (box.children.length > 3) box.firstChild.remove();
+  requestAnimationFrame(() => el.classList.add('show'));
+  sfx('slide', .35);
+  setTimeout(() => { el.classList.remove('show'); setTimeout(() => el.remove(), 400); }, 6000);
+}
+$('#chatBtn').onclick = () => {
+  if (wideScreen()) { chatOpen = !chatOpen; S.chatOpen = chatOpen; saveS(); } else sheetOpen = !sheetOpen;
+  updateChat();
+  if (document.body.classList.contains('chat')) { $('#log').scrollTop = $('#log').scrollHeight; if (wideScreen()) $('#say').focus(); }
+};
+$('#chatX').onclick = () => $('#chatBtn').click();
+$('#say').onkeydown = async e => {
+  e.stopPropagation();
+  if (e.key !== 'Enter' || !net) return;
+  const text = e.target.value.trim(); if (!text) return;
+  e.target.value = '';
+  await netAct('say', { text });
+};
+
+// ======================= Cards =======================
+function card(html, k = '') { const c = $('#card'); c.innerHTML = html; c.dataset.k = k; $('#overlay').classList.add('show'); }
+function closeCard() { $('#overlay').classList.remove('show'); $('#card').dataset.k = ''; }
+const seg = (id, opts, cur) => `<div class="seg" id="${id}">${opts.map(([v, l]) => `<button data-v="${v}" class="${String(v) === String(cur) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+function onSeg(id, fn) { const el = $('#' + id); if (el) el.onclick = e => { const b = e.target.closest('button'); if (b) fn(b.dataset.v); }; }
+
+function showHome() {
+  mode = mode === 'online' ? null : mode;
+  card(`<h2>Chickenfoot</h2>
+    <div class="lbl">Your name</div><input id="nm" maxlength="14" placeholder="Your name" value="${esc(S.name)}">
+    <button class="go" id="create">Host a game</button>
+    <p style="margin:6px 2px 0;font-size:14px">Everyone plays on their own phone. You get a code to share.</p>
+    <div class="lbl">Join a game</div>
+    <div class="row" style="margin-top:0"><input id="code" maxlength="4" placeholder="CODE" autocapitalize="characters" autocomplete="off"><button id="join">Join</button></div>
+    <div class="err" id="err"></div>
+    <button class="wide" id="local" style="margin-top:14px">Play on this device</button>
+    ${G && G.phase !== 'over' ? '<button class="wide" id="resume" style="margin-top:10px">Back to the game</button>' : ''}
+    <button class="wide" id="rulesB" style="margin-top:8px;background:transparent;color:var(--muted)">How to play</button>`, 'home');
+  $('#nm').oninput = e => { S.name = e.target.value.trim(); saveS(); };
+  $('#local').onclick = showSetup;
+  $('#create').onclick = netCreate;
+  $('#join').onclick = () => netJoin($('#code').value);
+  $('#code').onkeydown = e => { if (e.key === 'Enter') netJoin($('#code').value); };
+  $('#rulesB').onclick = () => showRules(showHome);
+  if ($('#resume')) $('#resume').onclick = () => { mode = 'local'; closeCard(); V = null; localStep(); };
+}
+function showSetup() {
+  const kindOpts = [['human', 'Person'], [0, 'Easy'], [1, 'Med'], [2, 'Hard']];
+  const rows = Array.from({ length: S.n - 1 }, (_, i) => `<div class="seat"><i style="background:${SEATC[i + 1]}"></i><span class="who">${S.kinds[i + 1] === 'human' ? 'Player ' + (i + 2) : CPU_NAMES[i]}</span>${seg('k' + (i + 1), kindOpts, S.kinds[i + 1])}</div>`).join('');
+  card(`<h2>New game</h2>
+    <div class="lbl">Players</div>${seg('pn', [2, 3, 4, 5, 6].map(n => [n, n]), S.n)}
+    <div class="seat" style="margin-top:12px"><i style="background:${SEATC[0]}"></i><span class="who">${esc(S.name || 'You')}</span><span style="color:var(--muted)">you</span></div>${rows}
+    <div class="lbl">Rounds</div>${seg('rd', [[1, '1'], [5, '5 · 9 to 5'], [10, '10 · 9 to 0']], S.rounds)}
+    <button class="go" id="start">Deal</button>
+    <button class="wide" id="back" style="margin-top:8px;background:transparent;color:var(--muted)">Back</button>`, 'setup');
+  onSeg('pn', v => { S.n = +v; saveS(); showSetup(); });
+  for (let i = 1; i < S.n; i++) onSeg('k' + i, v => { S.kinds[i] = v === 'human' ? 'human' : +v; saveS(); showSetup(); });
+  onSeg('rd', v => { S.rounds = +v; saveS(); showSetup(); });
+  $('#start').onclick = startLocal;
+  $('#back').onclick = showHome;
+}
+function showLobby() {
+  const r = net.room, host = r.seat === 0, n = r.names.length + r.cpus.length, link = location.origin + location.pathname + '#' + r.code;
+  const roster = [...r.names.map((nm, i) => `<span><i style="background:${SEATC[i]}"></i>${esc(nm)}${i === r.seat ? ' (you)' : ''}</span>`),
+    ...r.cpus.map((l, i) => `<span><i style="background:${SEATC[r.names.length + i]}"></i>${CPU_NAMES[i]} · ${LEVELS[l]}${host ? `<button data-rm="${i}">✕</button>` : ''}</span>`)].join('');
+  card(`<h2>Room</h2><div class="roomcode">${r.code}</div><p style="text-align:center">Others open <b>${esc(location.host)}</b> and enter the code.</p>
+    <div class="row"><button id="share">${navigator.share ? 'Share link' : 'Copy link'}</button></div>
+    <div class="lbl">Players · ${n}/6</div><div class="roster">${roster}</div>
+    ${host ? `${n < 6 ? `<div class="lbl">Add computer</div>${seg('addcpu', [[0, 'Easy'], [1, 'Medium'], [2, 'Hard']], -1)}` : ''}
+      <div class="lbl">Rounds</div>${seg('rd', [[1, '1'], [5, '5'], [10, '10']], r.rounds)}
+      <button class="go" id="start" ${n < 2 ? 'disabled' : ''}>${n < 2 ? 'Waiting for players…' : 'Deal'}</button>`
+      : `<p style="text-align:center;margin-top:16px">Waiting for ${esc(r.names[0])} to deal…</p>`}
+    <div class="err" id="err"></div>
+    <button class="wide" id="leave" style="margin-top:8px;background:transparent;color:var(--muted)">Leave</button>`, 'lobby');
+  $('#share').onclick = async () => { try { if (navigator.share) await navigator.share({ title: 'Chickenfoot', text: `Join my Chickenfoot game: ${r.code}`, url: link }); else { await navigator.clipboard.writeText(link); toast('Link copied'); } } catch { } };
+  if (host) {
+    onSeg('addcpu', v => netAct('setup', { cpus: [...r.cpus, +v] }));
+    onSeg('rd', v => netAct('setup', { rounds: +v }));
+    document.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => netAct('setup', { cpus: r.cpus.filter((_, i) => i !== +b.dataset.rm) }));
+    $('#start').onclick = () => netAct('start');
+  }
+  $('#leave').onclick = () => { leaveNet(false); showHome(); };
+}
+function showRoundCard() {
+  if (!V || V.phase === 'play') return;
+  const tot = E.totals(V), last = V.scores.map(r => r[r.length - 1] ?? 0), over = V.phase === 'over';
+  const order = V.seats.map((_, s) => s).sort((a, b) => (over ? tot[a] - tot[b] : last[a] - last[b]));
+  const best = Math.min(...(over ? tot : last));
+  const mini = t => { const [a, b] = E.TILES[t]; return `<span class="mini" style="color:${PIPC[a] || '#999'}">${a}<span style="color:${PIPC[b] || '#999'}">${b}</span></span>`; };
+  const rows = order.map(s => `<tr class="${(over ? tot[s] : last[s]) === best ? 'best' : ''}"><td><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${seatColor(s)};margin-right:6px"></i>${esc(seatName(s))}</td><td><div class="tiles">${(V.hands ? sortHand(V.hands[s]) : []).map(mini).join('')}</div></td><td>+${last[s]}</td><td><b>${tot[s]}</b></td></tr>`).join('');
+  const why = V.out != null ? `${esc(seatName(V.out))} went out.` : 'Blocked — nobody could play.';
+  const winners = order.filter(s => tot[s] === best).map(seatName);
+  const title = over ? (winners.length > 1 ? 'Tie!' : (V.me >= 0 && tot[V.me] === best && winners.length === 1 ? 'You win!' : `${esc(winners[0])} wins`)) : `Round ${V.round + 1} done`;
+  // Online rematch is a vote: everyone at the table has to agree.
+  const votes = mode === 'online' && over && net ? net.room.rematch || [] : [], me = mode === 'online' && net ? net.room.seat : -1;
+  const iVoted = votes.includes(me), others = votes.filter(s => s !== me).map(s => esc(net.room.names[s]));
+  const waitingOn = mode === 'online' && net ? net.room.names.filter((_, s) => !votes.includes(s)).map(esc) : [];
+  const challenge = over && others.length && !iVoted ? `<p class="challenge"><b>${others.join(' and ')}</b> ${others.length > 1 ? 'want' : 'wants'} a rematch!</p>` : '';
+  const nextLabel = !over ? `Next round · ${8 - V.round}-${8 - V.round}` : iVoted ? `Waiting for ${waitingOn.join(', ')}…` : others.length ? 'Accept rematch' : mode === 'online' ? 'Ask for a rematch' : 'Play again';
+  card(`<h2>${title}</h2><p>${why}${over ? ' Lowest total wins.' : ''}</p>${challenge}<table class="sc">${rows}</table>
+    <button class="go" id="next" ${iVoted ? 'disabled' : ''}>${nextLabel}</button>
+    <button class="wide" id="menu2" style="margin-top:8px;background:transparent;color:var(--muted)">${mode === 'online' && over ? 'Leave' : 'Menu'}</button>`, 'round');
+  $('#next').onclick = () => {
+    if (mode === 'local') { if (over) { startLocal(); return; } E.nextRound(G); revealed = -1; saveG(); closeCard(); V = null; localStep(); }
+    else if (over) netAct('rematch', { game: net.room.game }); else netAct('next', { round: V.round });
+  };
+  if (mode === 'online' && over) { $('#menu2').onclick = () => { leaveNet(false); showLanding(); }; return; }
+  $('#menu2').onclick = showMenu;
+}
+function showRules(back) {
+  card(`<h2>How to play</h2><ul class="rules">
+    <li>Double-nine set, 55 tiles. Round 1 starts with the 9-9 in the middle, round 2 with the 8-8, and so on.</li>
+    <li>The first six tiles must go on the 9-9, three each side, before anything else.</li>
+    <li>Match a number to any open end. Play a double crosswise and it becomes a <b>chickenfoot</b>: three tiles must go on it before anyone plays elsewhere.</li>
+    <li>Can’t play? Draw one. If it fits, it goes down; if not, you pass.</li>
+    <li>The round ends when someone goes out or nobody can play. Pips left in your hand score against you; the 0-0 counts 50.</li>
+    <li>Lowest total wins.</li></ul>
+    <p>Tap a tile, then a glowing spot (or drag it there). Double-tap a tile to drop it nearest the middle. Pinch or double-tap the table to zoom; double-tap again to see it all. Keys: <b>t</b> table, <b>m</b> sound.</p>
+    <button class="go" id="ok">OK</button>`, 'rules');
+  $('#ok').onclick = back || closeCard;
+}
+function showMenu() {
+  card(`<h2>Menu</h2><div class="menu">
+    <button id="mNew">New game on this device</button>
+    <button id="mHome">${mode === 'online' ? 'Leave room' : 'Host or join a game'}</button>
+    <button id="mTheme">Table: ${S.theme}</button>
+    <button id="mSnd">Sound: ${S.muted ? 'off' : 'on'}</button>
+    <button id="mRules">How to play</button>
+    <button id="mLand">Title screen</button></div>
+    <button class="go" id="mClose">Back to the game</button>`, 'menu');
+  $('#mNew').onclick = () => { if (mode === 'online' && !confirm('Leave this room?')) return; leaveNet(false); showSetup(); };
+  $('#mHome').onclick = () => { if (mode === 'online') { if (!confirm('Leave this room? It ends the game for everyone.')) return; leaveNet(false); mode = null; } showHome(); };
+  $('#mTheme').onclick = () => { cycleTheme(); showMenu(); };
+  $('#mSnd').onclick = () => { S.muted = !S.muted; saveS(); if (!S.muted) audio(); showMenu(); };
+  $('#mRules').onclick = () => showRules(showMenu);
+  $('#mLand').onclick = () => { if (mode === 'online') { if (!confirm('Leave this room?')) return; leaveNet(false); } clearTimeout(localTimer); showLanding(); };
+  $('#mClose').onclick = () => { if (!V) { showHome(); return; } closeCard(); if (V.phase !== 'play') showRoundCard(); };
+}
+function cycleTheme() { S.theme = THEME_NAMES[(THEME_NAMES.indexOf(S.theme) + 1) % THEME_NAMES.length]; saveS(); buildTable(); kick(); toast('Table: ' + S.theme); }
+$('#menuBtn').onclick = () => { audio(); if ($('#overlay').classList.contains('show') && $('#card').dataset.k === 'menu') $('#mClose').click(); else showMenu(); };
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 't') cycleTheme();
+  else if (e.key === 'm') { S.muted = !S.muted; saveS(); if (!S.muted) audio(); toast(S.muted ? 'Sound off' : 'Sound on'); }
+  else if (e.key === 'Escape' && $('#card').dataset.k === 'menu') $('#mClose').click();
+});
+addEventListener('resize', () => { resize(); updateHud(); updateChat(); });
+window.__cf = { get V() { return V; }, get pending() { return pending; }, get sel() { return sel; }, get flights() { return flights.length; }, get G() { return G; }, get rack() { return rack; }, get ghosts() { return ghosts; }, w2s: (x, y) => w2s(x, y), myMoves };
+
+// ---- Landing: a live table of hens playing slowly behind the title ----
+let DG = null, demoT = 0;
+function demoStep() {
+  clearTimeout(demoT);
+  if (mode !== 'demo') return;
+  if (!DG || DG.phase !== 'play') { DG = E.newGame([0, 1, 2, 3].map(i => ({ name: CPU_NAMES[i], kind: 'cpu', level: 1 })), 1); for (let i = 0; i < 9; i++) E.autoStep(DG); V = null; }
+  else E.autoStep(DG);
+  setView(structuredClone(E.viewOf(DG, -1)));
+  demoT = setTimeout(demoStep, reduceMotion ? 6000 : 2300);
+}
+function showLanding() {
+  closeCard(); mode = 'demo'; V = null; zoom = null;
+  document.body.classList.add('landing');
+  layoutRack(); demoStep();
+}
+function leaveLanding() {
+  if (mode !== 'demo') return;
+  clearTimeout(demoT); document.body.classList.remove('landing');
+  mode = null; V = null; flights.length = 0; layoutRack(); updateHud(); kick();
+}
+$('#lPlay').onclick = () => { audio(); leaveLanding(); showSetup(); };
+$('#lHost').onclick = () => { audio(); leaveLanding(); showHome(); if (S.name) netCreate(); else $('#nm').focus(); };
+$('#lJoin').onclick = () => { audio(); leaveLanding(); showHome(); setTimeout(() => $('#code') && $('#code').focus(), 50); };
+$('#lRules').onclick = () => { leaveLanding(); showRules(showHome); };
+
+// ---- Boot: rejoin a room, follow a #CODE link, or resume a saved local game ----
+resize();
+const hash = location.hash.replace('#', '').toUpperCase();
+try { G = JSON.parse(localStorage.getItem('chickenfoot-game') || 'null'); if (G && G.v !== 1) G = null; } catch { G = null; }
+if (/^[A-Z]{4}$/.test(hash)) { if (S.net && S.net.code === hash) netJoin(hash, true); else { showHome(); $('#code').value = hash; } }
+else if (S.net) netJoin(S.net.code, true);
+else if (G && G.phase !== 'over') { mode = 'local'; localStep(); if (G.phase === 'roundOver') showRoundCard(); }
+else showLanding();
+</script>
+</body>
+</html>
