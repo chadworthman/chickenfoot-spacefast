@@ -28,3 +28,8 @@
 - Landing page: the title over a live table where four hens play slowly. Shared `#CODE` links and games in progress skip it. The menu has a link back to it.
 - Tap a tile, then a glowing spot (it plays automatically when there's only one spot), or drag it there. Double-tap a tile to play it at the legal spot nearest the centre. Each other player's newest tile has a halo in their color. Chickenfoot and spinner doubles get an amber ring.
 - Themes: felt, blue, wine, oak, slate (`t`). Sound is synthesised (`m`).
+
+## Hosting
+- https://chickenfoot.space.fast/ is connected to the public GitHub repo `chadworthman/chickenfoot-spacefast`. Pushes to `main` build and go live; previews are off. The root directory is `site/`, set with `sf git update --space chickenfoot --root-directory site`. As with prism, connecting from the dashboard had left it at the repo root.
+- Gotchas: in a functions Space, top-level `.js` files and anything the handler imports are kept server-only, and symlinks aren't published. That's why the page loads `lib/engine.js` and the server imports its exact copy, `engine-server.js`.
+- Manual publish: `sf publish site --space chickenfoot`. Roll back: `sf promote <version> --space chickenfoot`.

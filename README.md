@@ -20,6 +20,8 @@ node dev.mjs          # http://localhost:8790 — open two tabs to play online a
 ```
 
 ## Publish
+Pushes to `main` on GitHub (`chadworthman/chickenfoot-spacefast`) deploy `site/` automatically. Other branches don't deploy, so use one to try things. To publish from this machine instead:
 ```sh
 sf publish site --space chickenfoot
 ```
+Before pushing, run `node dev.mjs` once (or `cp site/lib/engine.js site/engine-server.js`) so the server's copy of the engine matches. `node --test test/` checks it.
