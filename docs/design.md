@@ -20,6 +20,8 @@
 - Computer seats and forced draws and passes are advanced by polls, one step per `STEP_MS` (900 ms).
 - Clients send `v=<ver>`, and an unchanged room answers `{same:1}`. Polling runs every 650 ms while others play, 2.5 s on your own turn, and not at all while hidden. Screen wake lock is on during online games.
 - Joining is via `/#CODE` or by typing the code. The host adds computers and picks rounds. A guest leaving the lobby frees their seat; leaving mid-game closes the room.
+- Presence: every poll is a keep-alive. The server notes each person's last check-in in `cf_seen`, a separate table so check-ins don't bump the room version, writing at most every 3 s. Each poll returns `seen`, the milliseconds since each person last polled. Over 10 s and their chip dims with OFFLINE (also shown in the lobby), and others get "X lost connection" / "X is back". A phone whose own polls fail three times shows "Reconnecting…". A locked phone or a backgrounded tab stops polling, so it reads as offline too.
+- Rematch: a vote; the new game deals once every person agrees (computer players don't vote).
 - Chat: `say` keeps the last 40 lines. It shows as a collapsible side panel on wide screens with a fine pointer.
 
 ## Page

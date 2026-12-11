@@ -47,6 +47,9 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 .chip .ct:before{content:"";width:6px;height:11px;border-radius:2px;background:#f4f4f2;box-shadow:inset 0 -1px 0 #bbb}
 .chip .sc{font-variant-numeric:tabular-nums;font-weight:800;color:var(--accent);min-width:1.4em;text-align:right}
 .chip.out .ct{color:var(--accent)}
+.chip.gone{opacity:.45;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.35)}.chip.gone i{background:transparent;box-shadow:inset 0 0 0 2px var(--c)}
+.chip .off,.roster .off{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#ffb3a7}
+.roster span.gone{opacity:.55}
 .tool{pointer-events:auto;appearance:none;border:0;color:var(--text);background:var(--glass);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:inset 0 1px 0 var(--glassHi);border-radius:12px;min-width:44px;height:38px;font-size:18px;cursor:pointer;flex:none}
 #status{align-self:center;display:flex;gap:10px;align-items:center;padding:6px 14px;border-radius:999px;background:var(--glass);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);font-size:14px;font-weight:600;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity .3s}
 #status:empty{opacity:0}
@@ -68,8 +71,8 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 .seg button{flex:1;min-height:40px;background:transparent;padding:0 6px;font-size:15px;border-radius:9px}
 .seg button.on{background:var(--btnOn)}
 .seat{display:flex;align-items:center;gap:8px;margin-top:6px}.seat i{width:12px;height:12px;border-radius:50%;flex:none}.seat .who{width:76px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.seat .seg{flex:1}
-.card input{-webkit-user-select:text;user-select:text;width:100%;font:600 18px/1.2 inherit;font-family:inherit;padding:11px 13px;border-radius:12px;border:1px solid var(--cardEdge);background:rgba(0,0,0,.2);color:var(--text)}
-#code{text-transform:uppercase;letter-spacing:.3em;text-align:center;font-family:ui-monospace,"SF Mono",monospace}
+.card input{-webkit-user-select:text;user-select:text;width:100%;font-family:inherit;font-size:19px;font-weight:600;line-height:1.2;min-height:52px;padding:12px 14px;border-radius:12px;border:1px solid var(--cardEdge);background:rgba(0,0,0,.2);color:var(--text)}
+#code{font-size:22px!important;text-transform:uppercase;letter-spacing:.3em;text-align:center;font-family:ui-monospace,"SF Mono",monospace}
 .roomcode{font:800 52px/1 ui-monospace,"SF Mono",monospace;letter-spacing:.16em;color:var(--accent);text-align:center;margin:10px 0 4px;padding-left:.16em}
 .domino{width:min(220px,48vw,26dvh);margin:8px auto 4px;padding:7% 7% 0;border-radius:16px;background:linear-gradient(160deg,#fff,#f6f6f4 60%,#e4e5e2);box-shadow:inset 0 0 0 1px rgba(70,74,80,.45),inset 2px 2px 0 rgba(255,255,255,.9),5px 7px 0 -1px #a9acaa,8px 14px 28px rgba(0,0,0,.35);color:#1d2421;text-align:center}
 .domino svg{display:block;width:100%;height:auto}
@@ -97,7 +100,7 @@ body.chat #chat{display:flex}
 #chat h3 button{appearance:none;border:0;background:transparent;color:var(--muted);font-size:18px;cursor:pointer;padding:2px 6px}
 #log{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:2px 4px;touch-action:pan-y;-webkit-user-select:text;user-select:text}
 #log div{font-size:14px;line-height:1.35;overflow-wrap:anywhere}#log b{margin-right:5px}#log .sys{color:var(--muted);font-size:12px}
-#say{margin-top:8px;width:100%;font:500 15px/1.2 inherit;font-family:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--cardEdge);background:rgba(0,0,0,.22);color:var(--text);-webkit-user-select:text;user-select:text}
+#say{margin-top:8px;width:100%;font-family:inherit;font-size:16px;font-weight:500;line-height:1.2;min-height:46px;padding:10px 12px;border-radius:10px;border:1px solid var(--cardEdge);background:rgba(0,0,0,.22);color:var(--text);-webkit-user-select:text;user-select:text}
 #chatBtn{display:none;position:relative}body.canchat #chatBtn{display:block}
 #chatBtn .dot{position:absolute;top:6px;right:7px;width:9px;height:9px;border-radius:50%;background:var(--accent);display:none}#chatBtn.unread .dot{display:block}
 body.chat:not(.narrow) #top{right:290px}
@@ -512,7 +515,7 @@ function updateHud() {
   const chips = $('#chips');
   if (!V) { chips.innerHTML = ''; $('#status').innerHTML = ''; return; }
   const tot = E.totals(V);
-  chips.innerHTML = V.seats.map((st, s) => `<div class="chip${V.phase === 'play' && V.turn === s ? ' on' : ''}" data-s="${s}" style="--c:${seatColor(s)}"><i></i><span class="nm">${esc(seatName(s))}</span><span class="ct">${V.counts[s]}</span><span class="sc">${tot[s]}</span></div>`).join('');
+  chips.innerHTML = V.seats.map((st, s) => { const off = isGone(s); return `<div class="chip${V.phase === 'play' && V.turn === s ? ' on' : ''}${off ? ' gone' : ''}" data-s="${s}" style="--c:${seatColor(s)}" title="${off ? 'Disconnected' : ''}"><i></i><span class="nm">${esc(seatName(s))}</span>${off ? '<span class="off">offline</span>' : ''}<span class="ct">${V.counts[s]}</span><span class="sc">${tot[s]}</span></div>`; }).join('');
   $('#status').innerHTML = statusText();
 }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -680,6 +683,23 @@ function showPassCard() {
 
 // ======================= Online game (each phone its own hand) =======================
 let net = null, pollT = 0, wake = null, lastVotes = '';
+// Presence: the server reports how long since each person's last poll. Quiet for 10 s = disconnected.
+const GONE_MS = 10000;
+const isGone = s => mode === 'online' && !!net && !!net.seen && s !== net.room?.seat && s < (net.room?.names.length || 0) && net.seen[s] != null && net.seen[s] > GONE_MS;
+function updatePresence(seen) {
+  if (!net || !seen) return;
+  const names = net.room?.names || [], key = s => (seen[s] != null && seen[s] > GONE_MS ? 1 : 0);
+  const before = net.goneKey, now = names.map((_, s) => (s === net.room.seat ? 0 : key(s))).join('');
+  net.seen = seen;
+  if (before === now) return;
+  if (before != null) names.forEach((nm, s) => {
+    if (before[s] === '0' && now[s] === '1') toast(`${nm} lost connection`);
+    else if (before[s] === '1' && now[s] === '0') toast(`${nm} is back`);
+  });
+  net.goneKey = now;
+  if (net.room && !net.room.started && $('#card').dataset.k === 'lobby' && document.activeElement?.id !== 'lobbyName') showLobby();
+  else if (V) updateHud();
+}
 async function api(path, body) {
   const res = await fetch('/api/room' + path, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {});
   let j = {}; try { j = await res.json(); } catch { }
@@ -736,8 +756,18 @@ async function poll() {
   if (!net) return;
   try {
     const j = await api(`/${net.code}?token=${encodeURIComponent(net.token)}&v=${net.ver ?? ''}`);
-    if (!j.same && j.room) onRoom(j.room); else schedulePoll();
-  } catch (e) { if (e.code === 'no_such_room') { leaveNet(true); showHome(); toast('That room has closed'); } else schedulePoll(); }
+    if (net.fails >= 3) toast('Back online');
+    net.fails = 0;
+    if (!j.same && j.room) { net.seen = net.seen || j.seen; onRoom(j.room); }
+    updatePresence(j.seen);
+    if (j.same) schedulePoll();
+  } catch (e) {
+    if (e.code === 'no_such_room') { leaveNet(true); showHome(); toast('That room has closed'); return; }
+    if (!net) return;
+    net.fails = (net.fails || 0) + 1;
+    if (net.fails === 3) toast('Reconnecting…');
+    schedulePoll();
+  }
 }
 async function netMove(t, e) {
   try { const j = await api(`/${net.code}/move`, { token: net.token, seq: V.seq, t, e }); onRoom(j.room); }
@@ -860,7 +890,7 @@ function showJoinCard(code) {
 }
 function showLobby() {
   const r = net.room, host = r.seat === 0, n = r.names.length + r.cpus.length, link = location.origin + location.pathname + '#' + r.code;
-  const roster = [...r.names.map((nm, i) => `<span><i style="background:${SEATC[i]}"></i>${esc(nm)}${i === r.seat ? ' (you)' : ''}</span>`),
+  const roster = [...r.names.map((nm, i) => `<span class="${isGone(i) ? 'gone' : ''}"><i style="background:${SEATC[i]}"></i>${esc(nm)}${i === r.seat ? ' (you)' : ''}${isGone(i) ? ' <em class="off">offline</em>' : ''}</span>`),
     ...r.cpus.map((l, i) => `<span><i style="background:${SEATC[r.names.length + i]}"></i>${CPU_NAMES[i]} · ${LEVELS[l]}${host ? `<button data-rm="${i}">✕</button>` : ''}</span>`)].join('');
   card(`<h2>Room</h2>
     <div class="domino" aria-label="Room ${r.code}: scan the code to join">${qrChickenSvg(link, { bare: true })}<div class="split"></div><div class="code">${r.code}</div><small>Scan to join</small></div>

@@ -7,7 +7,8 @@ import * as E from '../site/lib/engine.js';
 const sql = new DatabaseSync(':memory:');
 const DB = { prepare(q) { let a = []; const st = { bind(...x) { a = x; return st; },
   async run() { const r = sql.prepare(q.replace('MEDIUMTEXT', 'TEXT')).run(...a); return { meta: { changes: r.changes } }; },
-  async first() { return sql.prepare(q).get(...a) ?? null; } }; return st; } };
+  async first() { return sql.prepare(q).get(...a) ?? null; },
+  async all() { return { results: sql.prepare(q).all(...a) }; } }; return st; } };
 const call = async (method, path, body) => {
   const r = await handler.fetch(new Request('http://x' + path, { method, body: body && JSON.stringify(body) }), { DB });
   return { status: r.status, ...(await r.json()) };
@@ -60,4 +61,15 @@ test('rematch needs every person to agree', async () => {
   assert.deepEqual(r.rematch, [0]);
   r = (await call('POST', `/api/room/${a.code}/rematch`, { token: b.token, game: 1 })).room;
   assert.equal(r.game, 2); assert.deepEqual(r.rematch, []); assert.equal(r.v.phase, 'play');
+});
+
+test('polls report how long since each person checked in', async () => {
+  const a = await call('POST', '/api/room', { name: 'Ann' });
+  const b = await call('POST', `/api/room/${a.code}/join`, { name: 'Bob' });
+  let g = await call('GET', `/api/room/${a.code}?token=${a.token}`);
+  assert.equal(g.seen.length, 2); assert.ok(g.seen[0] < 1000); assert.equal(g.seen[1], null);
+  await call('GET', `/api/room/${a.code}?token=${b.token}`);
+  sql.prepare('UPDATE cf_seen SET seen = ? WHERE code = ? AND seat = 1').run(Date.now() - 30000, a.code); // Bob goes quiet
+  g = await call('GET', `/api/room/${a.code}?token=${a.token}&v=${g.room.ver}`);
+  assert.equal(g.same, 1); assert.ok(g.seen[1] >= 30000);
 });

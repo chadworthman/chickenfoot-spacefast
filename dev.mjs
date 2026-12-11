@@ -16,7 +16,8 @@ const sql = new DatabaseSync(':memory:');
 const DB = { prepare(q) { let args = []; const st = {
   bind(...a) { args = a; return st; },
   async run() { const r = sql.prepare(q.replace('MEDIUMTEXT', 'TEXT')).run(...args); return { meta: { changes: r.changes } }; },
-  async first() { return sql.prepare(q).get(...args) ?? null; } }; return st; } };
+  async first() { return sql.prepare(q).get(...args) ?? null; },
+  async all() { return { results: sql.prepare(q).all(...args) }; } }; return st; } };
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png' };
 
 http.createServer(async (req, res) => {

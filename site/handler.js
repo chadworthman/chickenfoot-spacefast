@@ -3,7 +3,7 @@
 //
 // POST /api/room                      {name}                 -> {code, token, room}
 // POST /api/room/:code/join           {name, token?}         -> {token, room}
-// GET  /api/room/:code?token=&v=                             -> {room} | {same:1}
+// GET  /api/room/:code?token=&v=                             -> {room, seen} | {same:1, seen}   (seen: ms since each person's last poll)
 // POST /api/room/:code/setup          {token, cpus, rounds}  host, lobby: computer seats (levels) and round count
 // POST /api/room/:code/start          {token}                host
 // POST /api/room/:code/move           {token, seq, t, e}
@@ -36,8 +36,23 @@ function view(r, ver, seat) {
 async function init(db) {
   if (ready) return;
   await db.prepare('CREATE TABLE IF NOT EXISTS cf_rooms (code VARCHAR(8) PRIMARY KEY, data MEDIUMTEXT NOT NULL, ver INT NOT NULL, updated BIGINT NOT NULL)').run();
+  await db.prepare('CREATE TABLE IF NOT EXISTS cf_seen (code VARCHAR(8) NOT NULL, seat INT NOT NULL, seen BIGINT NOT NULL, PRIMARY KEY (code, seat))').run();
   ready = true;
 }
+// Presence: every poll is a keep-alive. Kept in its own table so check-ins don't bump the room's version.
+async function presence(db, code, seat) {
+  const now = Date.now(), rows = await db.prepare('SELECT seat, seen FROM cf_seen WHERE code = ?').bind(code).all();
+  const list = (rows && (rows.results || rows)) || [], seen = {};
+  for (const r of list) seen[Number(r.seat)] = Number(r.seen);
+  if (seat >= 0 && !(now - (seen[seat] || 0) < 3000)) { // throttled write
+    const res = await db.prepare('UPDATE cf_seen SET seen = ? WHERE code = ? AND seat = ?').bind(now, code, seat).run();
+    const changed = res && res.meta && (res.meta.changes ?? res.meta.rows_written ?? res.meta.affectedRows);
+    if (!changed) { try { await db.prepare('INSERT INTO cf_seen (code, seat, seen) VALUES (?, ?, ?)').bind(code, seat, now).run(); } catch { } }
+    seen[seat] = now;
+  }
+  return seen;
+}
+const ages = (seen, n) => Array.from({ length: n }, (_, s) => (seen[s] ? Date.now() - seen[s] : null));
 async function load(db, code) {
   const row = await db.prepare('SELECT data, ver FROM cf_rooms WHERE code = ?').bind(code).first();
   return row ? { room: JSON.parse(row.data), ver: Number(row.ver) } : null;
@@ -75,7 +90,10 @@ export default {
         try {
           await db.prepare('INSERT INTO cf_rooms (code, data, ver, updated) VALUES (?, ?, 0, ?)').bind(code, JSON.stringify(room), room.updated).run();
         } catch { continue; } // code taken
-        if (Math.random() < 0.05) await db.prepare('DELETE FROM cf_rooms WHERE updated < ?').bind(Date.now() - ROOM_TTL).run();
+        if (Math.random() < 0.05) {
+          await db.prepare('DELETE FROM cf_rooms WHERE updated < ?').bind(Date.now() - ROOM_TTL).run();
+          await db.prepare('DELETE FROM cf_seen WHERE seen < ?').bind(Date.now() - ROOM_TTL).run();
+        }
         return json({ code, token, room: view(room, 0, 0) });
       }
       return fail(503, 'no_code_available');
@@ -92,9 +110,10 @@ export default {
 
       if (req.method === 'GET' && !action) {
         const seat = seatOf(room, url.searchParams.get('token'));
-        if (settle(room)) { if (await store(db, room, ver)) return reply(room, ver + 1, seat); continue; }
-        if (url.searchParams.get('v') === String(ver)) return json({ same: 1 });
-        return reply(room, ver, seat);
+        const seen = ages(await presence(db, code, seat), room.players.length); // ms since each person last checked in
+        if (settle(room)) { if (await store(db, room, ver)) return json({ room: view(room, ver + 1, seat), seen }); continue; }
+        if (url.searchParams.get('v') === String(ver)) return json({ same: 1, seen });
+        return json({ room: view(room, ver, seat), seen });
       }
       if (req.method !== 'POST') return fail(405, 'method');
 
