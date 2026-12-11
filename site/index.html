@@ -706,7 +706,7 @@ function onRoom(room) {
   net.room = room; net.ver = room.ver;
   updateChat();
   if (room.leftBy) { clearTimeout(pollT); card(`<h2>Game over</h2><p>${esc(room.leftBy)} left the game.</p><button class="go" id="home">OK</button>`); $('#home').onclick = () => { leaveNet(true); showHome(); }; return; }
-  if (!room.started) { mode = 'online'; V = null; updateHud(); kick(); showLobby(); }
+  if (!room.started) { mode = 'online'; V = null; updateHud(); kick(); if (document.activeElement?.id !== 'lobbyName') showLobby(); }
   else {
     if (mode !== 'online' || $('#card').dataset.k === 'lobby') closeCard();
     mode = 'online'; clearTimeout(localTimer);
@@ -867,6 +867,7 @@ function showLobby() {
     <p style="text-align:center;margin:6px 0">Or enter the code at <b>${esc(location.host)}</b></p>
     <div class="row"><button id="share">${navigator.share ? 'Share link' : 'Copy link'}</button></div>
     <div class="lbl">Players · ${n}/6</div><div class="roster">${roster}</div>
+    <div class="lbl">Your name</div><input id="lobbyName" maxlength="14" value="${esc(r.names[r.seat] || '')}" autocomplete="nickname" enterkeyhint="done">
     ${host ? `${n < 6 ? `<div class="lbl">Add computer</div>${seg('addcpu', [[0, 'Easy'], [1, 'Medium'], [2, 'Hard']], -1)}` : ''}
       <div class="lbl">Rounds</div>${seg('rd', [[1, '1'], [5, '5'], [10, '10']], r.rounds)}
       <button class="go" id="start" ${n < 2 ? 'disabled' : ''}>${n < 2 ? 'Waiting for players…' : 'Deal'}</button>`
@@ -881,6 +882,14 @@ function showLobby() {
     $('#start').onclick = () => netAct('start');
   }
   $('#leave').onclick = () => { leaveNet(false); showHome(); };
+  const nameBox = $('#lobbyName'), rename = async () => {
+    const name = nameBox.value.trim();
+    if (!name || name === r.names[r.seat]) return;
+    S.name = name; saveS();
+    try { const j = await api(`/${net.code}/join`, { name, token: net.token }); nameBox.blur(); onRoom(j.room); toast('Name saved'); } catch (e) { showErr(e); }
+  };
+  nameBox.onkeydown = e => { if (e.key === 'Enter') rename(); };
+  nameBox.onblur = rename;
 }
 function showRoundCard() {
   if (!V || V.phase === 'play') return;
