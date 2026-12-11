@@ -20,6 +20,8 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Chickenfoot: white dominoes with coloured dots on a green felt table">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="author" content="Chad Worthman">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Chickenfoot","url":"https://chickenfoot.space.fast/","description":"Double-nine Chickenfoot dominoes for 2 to 6: against the computer, pass-and-play, or everyone on their own phone around the table.","applicationCategory":"GameApplication","operatingSystem":"Any","image":"https://chickenfoot.space.fast/og.jpg","offers":{"@type":"Offer","price":"0","priceCurrency":"CAD"},"author":{"@type":"Person","name":"Chad Worthman","url":"https://chadworthman.com"}}</script>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -110,6 +112,8 @@ body.landing #top{display:none}
 #landing #lHost{background:var(--accent);color:#2a2410}#landing .acts button{padding:0 10px;white-space:nowrap}
 #landing .small{margin-top:12px;display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted)}
 #landing .small button{min-height:32px;padding:0;background:transparent;font-size:13px;font-weight:600;color:var(--muted)}
+#landing .credit a,.card .credit a{color:var(--text);text-decoration:none;font-weight:650}#landing .credit a:hover,.card .credit a:hover{text-decoration:underline}
+.card .credit{text-align:center;font-size:13px;margin-top:12px}
 @keyframes rise{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
 @media (orientation:landscape) and (min-width:800px){body.landing #landing{align-items:center;justify-content:flex-start;padding-left:max(5vw,24px)}}
 @media (prefers-reduced-motion:reduce){#landing .hero{animation:none}}
@@ -127,7 +131,7 @@ body.landing #top{display:none}
   <h1>Chicken<span>foot</span></h1>
   <p>Double-nine dominoes for 2 to 6. Everyone on their own phone around the table, or you against the hens.</p>
   <div class="acts"><button id="lHost">Host a game</button><button id="lJoin">Join a game</button><button id="lPlay">Play here</button></div>
-  <div class="small"><span>No sign-up. Nothing to install.</span><button id="lRules">How to play</button></div>
+  <div class="small"><span class="credit">by <a href="https://chadworthman.com" rel="author">chadworthman.com</a> · <a href="https://github.com/chadworthman/chickenfoot-spacefast" rel="noopener">github</a></span><button id="lRules">How to play</button></div>
 </div></section>
 <div id="bubbles"></div>
 <div class="toast" id="toast"></div>
@@ -892,7 +896,8 @@ function showRules(back) {
     <li>The round ends when someone goes out or nobody can play. Pips left in your hand score against you; the 0-0 counts 50.</li>
     <li>Lowest total wins.</li></ul>
     <p>Tap a tile, then a glowing spot (or drag it there). Double-tap a tile to drop it nearest the middle. Pinch or double-tap the table to zoom; double-tap again to see it all. Keys: <b>t</b> table, <b>m</b> sound.</p>
-    <button class="go" id="ok">OK</button>`, 'rules');
+    <button class="go" id="ok">OK</button>
+    <p class="credit">by <a href="https://chadworthman.com" rel="author">chadworthman.com</a> · <a href="https://github.com/chadworthman/chickenfoot-spacefast" rel="noopener">github</a></p>`, 'rules');
   $('#ok').onclick = back || closeCard;
 }
 function showMenu() {
