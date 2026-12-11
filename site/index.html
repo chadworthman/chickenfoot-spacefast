@@ -71,6 +71,12 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 .card input{-webkit-user-select:text;user-select:text;width:100%;font:600 18px/1.2 inherit;font-family:inherit;padding:11px 13px;border-radius:12px;border:1px solid var(--cardEdge);background:rgba(0,0,0,.2);color:var(--text)}
 #code{text-transform:uppercase;letter-spacing:.3em;text-align:center;font-family:ui-monospace,"SF Mono",monospace}
 .roomcode{font:800 52px/1 ui-monospace,"SF Mono",monospace;letter-spacing:.16em;color:var(--accent);text-align:center;margin:10px 0 4px;padding-left:.16em}
+.domino{width:min(220px,48vw,26dvh);margin:8px auto 4px;padding:7% 7% 0;border-radius:16px;background:linear-gradient(160deg,#fff,#f6f6f4 60%,#e4e5e2);box-shadow:inset 0 0 0 1px rgba(70,74,80,.45),inset 2px 2px 0 rgba(255,255,255,.9),5px 7px 0 -1px #a9acaa,8px 14px 28px rgba(0,0,0,.35);color:#1d2421;text-align:center}
+.domino svg{display:block;width:100%;height:auto}
+.domino .split{position:relative;height:2px;margin:6% 4% 0;background:rgba(80,84,90,.45);box-shadow:0 1.5px 0 #fff}
+.domino .split:after{content:"";position:absolute;left:50%;top:50%;width:13px;height:13px;margin:-6.5px;border-radius:50%;background:radial-gradient(circle at 38% 35%,#fff6cf,#d2ab55 45%,#6e5016);box-shadow:0 1px 1px rgba(0,0,0,.3)}
+.domino .code{font:800 clamp(34px,11vw,50px)/1 ui-monospace,"SF Mono",monospace;letter-spacing:.14em;padding:16% 0 3% .14em}
+.domino small{display:block;padding-bottom:14%;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#6b716e}
 .roster{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.roster span{display:flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;background:var(--btn);font-weight:650;font-size:14px}.roster i{width:10px;height:10px;border-radius:50%}
 .roster button{min-height:28px;padding:0 6px;font-size:13px;background:transparent;color:var(--muted)}
 table.sc{width:100%;border-collapse:collapse;margin-top:10px;font-variant-numeric:tabular-nums}
@@ -138,6 +144,7 @@ body.landing #top{display:none}
 <div id="overlay"><div class="card" id="card"></div></div>
 <script type="module">
 import * as E from './lib/engine.js';
+import { qrChickenSvg } from './lib/qr.js';
 const $ = s => document.querySelector(s);
 const cv = $('#cv'), ctx = cv.getContext('2d');
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -342,7 +349,7 @@ function fitCamera(snap) {
     for (const e of V.ends) add(all, e.x + Math.cos(e.th) * 1.6, e.y + Math.sin(e.th) * 1.6, .9);
     let b = all, s = fit(all);
     // Board too big to read? On my turn, frame just the places I can play (or where the picked-up tile goes).
-    if (s < 42 && myTurn()) {
+    if (s < 30 && myTurn()) {
       const f = box(), spots = ghosts.length ? ghosts.map(g => [g.pl.cx, g.pl.cy])
         : [...new Set(myMoves().map(m => m.e))].map(e => { const n = V.ends[e]; return [n.x + Math.cos(n.th), n.y + Math.sin(n.th)]; });
       for (const [x, y] of spots) add(f, x, y, 2.2);
@@ -839,11 +846,25 @@ function showSetup() {
   $('#start').onclick = startLocal;
   $('#back').onclick = showHome;
 }
+// Arriving from a QR code or shared link: straight into that room (asks for a name the first time).
+function showJoinCard(code) {
+  card(`<h2>Join game</h2><div class="roomcode">${esc(code)}</div>
+    <div class="lbl">Your name</div><input id="nm" maxlength="14" placeholder="Your name" value="${esc(S.name)}" autocomplete="nickname">
+    <button class="go" id="joinGo">Join</button><div class="err" id="err"></div>
+    <button class="wide" id="notNow" style="margin-top:8px;background:transparent;color:var(--muted)">Not now</button>`, 'join');
+  const go = () => netJoin(code);
+  $('#joinGo').onclick = go;
+  $('#nm').onkeydown = e => { if (e.key === 'Enter') go(); };
+  $('#notNow').onclick = () => { history.replaceState(null, '', location.pathname); showLanding(); };
+  if (S.name) go(); else $('#nm').focus();
+}
 function showLobby() {
   const r = net.room, host = r.seat === 0, n = r.names.length + r.cpus.length, link = location.origin + location.pathname + '#' + r.code;
   const roster = [...r.names.map((nm, i) => `<span><i style="background:${SEATC[i]}"></i>${esc(nm)}${i === r.seat ? ' (you)' : ''}</span>`),
     ...r.cpus.map((l, i) => `<span><i style="background:${SEATC[r.names.length + i]}"></i>${CPU_NAMES[i]} · ${LEVELS[l]}${host ? `<button data-rm="${i}">✕</button>` : ''}</span>`)].join('');
-  card(`<h2>Room</h2><div class="roomcode">${r.code}</div><p style="text-align:center">Others open <b>${esc(location.host)}</b> and enter the code.</p>
+  card(`<h2>Room</h2>
+    <div class="domino" aria-label="Room ${r.code}: scan the code to join">${qrChickenSvg(link, { bare: true })}<div class="split"></div><div class="code">${r.code}</div><small>Scan to join</small></div>
+    <p style="text-align:center;margin:6px 0">Or enter the code at <b>${esc(location.host)}</b></p>
     <div class="row"><button id="share">${navigator.share ? 'Share link' : 'Copy link'}</button></div>
     <div class="lbl">Players · ${n}/6</div><div class="roster">${roster}</div>
     ${host ? `${n < 6 ? `<div class="lbl">Add computer</div>${seg('addcpu', [[0, 'Easy'], [1, 'Medium'], [2, 'Hard']], -1)}` : ''}
@@ -926,6 +947,10 @@ addEventListener('keydown', e => {
   else if (e.key === 'Escape' && $('#card').dataset.k === 'menu') $('#mClose').click();
 });
 addEventListener('resize', () => { resize(); updateHud(); updateChat(); });
+addEventListener('hashchange', () => {
+  const code = location.hash.replace('#', '').toUpperCase();
+  if (/^[A-Z]{4}$/.test(code) && (!net || net.code !== code)) { if (net && !confirm('Leave this room and join ' + code + '?')) return; leaveNet(false); leaveLanding(); clearTimeout(localTimer); mode = null; V = null; updateHud(); showJoinCard(code); }
+});
 window.__cf = { get V() { return V; }, get pending() { return pending; }, get sel() { return sel; }, get flights() { return flights.length; }, get G() { return G; }, get rack() { return rack; }, get ghosts() { return ghosts; }, w2s: (x, y) => w2s(x, y), myMoves };
 
 // ---- Landing: a live table of hens playing slowly behind the title ----
@@ -957,7 +982,7 @@ $('#lRules').onclick = () => { leaveLanding(); showRules(showHome); };
 resize();
 const hash = location.hash.replace('#', '').toUpperCase();
 try { G = JSON.parse(localStorage.getItem('chickenfoot-game') || 'null'); if (G && G.v !== 1) G = null; } catch { G = null; }
-if (/^[A-Z]{4}$/.test(hash)) { if (S.net && S.net.code === hash) netJoin(hash, true); else { showHome(); $('#code').value = hash; } }
+if (/^[A-Z]{4}$/.test(hash)) { if (S.net && S.net.code === hash) netJoin(hash, true); else showJoinCard(hash); }
 else if (S.net) netJoin(S.net.code, true);
 else if (G && G.phase !== 'over') { mode = 'local'; localStep(); if (G.phase === 'roundOver') showRoundCard(); }
 else showLanding();
