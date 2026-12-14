@@ -9,11 +9,11 @@
 <meta name="apple-mobile-web-app-title" content="Chickenfoot">
 <meta name="theme-color" content="#24533b">
 <title>Chickenfoot</title>
-<meta name="description" content="Double-nine Chickenfoot dominoes for 2 to 6. Play the hens, or everyone on their own phone around the table. No sign-up.">
+<meta name="description" content="Chickenfoot and Mexican Train dominoes for 2 to 8. Play the hens, or everyone on their own phone around the table. No sign-up.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Chickenfoot">
 <meta property="og:title" content="Chickenfoot">
-<meta property="og:description" content="Double-nine dominoes for 2 to 6. Everyone on their own phone around the table, or you against the hens.">
+<meta property="og:description" content="Chickenfoot and Mexican Train dominoes for 2 to 8. Everyone on their own phone around the table, or you against the hens.">
 <meta property="og:url" content="https://chickenfoot.space.fast/">
 <meta property="og:image" content="https://chickenfoot.space.fast/og.jpg">
 <meta property="og:image:width" content="1200">
@@ -21,7 +21,7 @@
 <meta property="og:image:alt" content="Chickenfoot: white dominoes with coloured dots on a green felt table">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="author" content="Chad Worthman">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Chickenfoot","url":"https://chickenfoot.space.fast/","description":"Double-nine Chickenfoot dominoes for 2 to 6: against the computer, pass-and-play, or everyone on their own phone around the table.","applicationCategory":"GameApplication","operatingSystem":"Any","image":"https://chickenfoot.space.fast/og.jpg","offers":{"@type":"Offer","price":"0","priceCurrency":"CAD"},"author":{"@type":"Person","name":"Chad Worthman","url":"https://chadworthman.com"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Chickenfoot","url":"https://chickenfoot.space.fast/","description":"Chickenfoot and Mexican Train dominoes, double-9 or double-12, for 2 to 8: against the computer, pass-and-play, or everyone on their own phone around the table.","applicationCategory":"GameApplication","operatingSystem":"Any","image":"https://chickenfoot.space.fast/og.jpg","offers":{"@type":"Offer","price":"0","priceCurrency":"CAD"},"author":{"@type":"Person","name":"Chad Worthman","url":"https://chadworthman.com"}}</script>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -130,7 +130,8 @@ body.landing #top{display:none}
 @keyframes rise{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
 @media (orientation:landscape) and (min-width:800px){body.landing #landing{align-items:center;justify-content:flex-start;padding-left:max(5vw,24px)}}
 @media (prefers-reduced-motion:reduce){#landing .hero{animation:none}}
-@media (max-width:420px){.chip{font-size:13px;padding:5px 9px 5px 7px;gap:5px}.chip .nm{max-width:7ch}#status{font-size:13px}}
+@media (max-width:420px){.chip{font-size:13px;padding:5px 9px 5px 7px;gap:5px}.chip .nm{max-width:7ch}#status{font-size:13px}
+  #chips.many{gap:4px}#chips.many .chip{font-size:12px;padding:4px 7px 4px 6px;gap:4px}#chips.many .chip .nm{max-width:5ch}#chips.many .chip i{width:9px;height:9px}}
 </style>
 </head>
 <body>
@@ -143,7 +144,7 @@ body.landing #top{display:none}
 <aside id="chat"><h3>Table talk <button id="chatX" aria-label="Hide chat">›</button></h3><div id="log"></div><input id="say" maxlength="200" placeholder="Say something…" autocomplete="off"></aside>
 <section id="landing"><div class="hero">
   <h1>Chicken<span>foot</span></h1>
-  <p>Double-nine dominoes for 2 to 6. Everyone on their own phone around the table, or you against the hens.</p>
+  <p>Chickenfoot or Mexican Train for 2 to 8. Everyone on their own phone around the table, or you against the hens.</p>
   <div class="acts"><button id="lHost">Host a game</button><button id="lJoin">Join a game</button><button id="lPlay">Play here</button></div>
   <div class="small"><span class="credit">by <a href="https://chadworthman.com" rel="author">chadworthman.com</a> · <a href="https://github.com/chadworthman/chickenfoot-spacefast" rel="noopener">github</a></span><button id="lRules">How to play</button></div>
 </div></section>
@@ -156,16 +157,23 @@ import { qrChickenSvg } from './lib/qr.js';
 const $ = s => document.querySelector(s);
 const cv = $('#cv'), ctx = cv.getContext('2d');
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const SEATC = ['#ff8a1f', '#3d8bff', '#3fcf73', '#b57cff', '#ff5fa8', '#f2d94a'];
-const PIPC = [null, '#2a9be3', '#27a149', '#e0302a', '#8c5427', '#1b3da6', '#eaa200', '#9a3ec2', '#15181c', '#e5509a'];
+const SEATC = ['#ff8a1f', '#3d8bff', '#3fcf73', '#b57cff', '#ff5fa8', '#f2d94a', '#3fd6e0', '#c9773a'];
+const PIPC = [null, '#2a9be3', '#27a149', '#e0302a', '#8c5427', '#1b3da6', '#eaa200', '#9a3ec2', '#15181c', '#e5509a', '#0f9e96', '#5a6b7d', '#d9661c'];
 const LEVELS = ['Easy', 'Medium', 'Hard'];
-const CPU_NAMES = ['Henny', 'Clucky', 'Nugget', 'Pecky', 'Drumstick'];
+const CPU_NAMES = ['Henny', 'Clucky', 'Nugget', 'Pecky', 'Drumstick', 'Wishbone', 'Feathers'];
+const RULE_NAMES = { cf: 'Chickenfoot', mt: 'Mexican Train' };
+// Rounds: 1, half, full (starting doubles count down to 0-0)
+const roundOpts = set => (set === 12 ? [1, 7, 13] : [1, 5, 10]);
+const fitRounds = (r, from, to) => { const a = roundOpts(from), b = roundOpts(to), i = a.indexOf(r); return i >= 0 ? b[i] : Math.min(r, to + 1); };
 const THEMES = { felt: { kind: 'felt', rgb: [47, 110, 78] }, blue: { kind: 'felt', rgb: [44, 91, 124] }, wine: { kind: 'felt', rgb: [122, 52, 56] }, oak: { kind: 'wood', rgb: [148, 101, 61] }, slate: { kind: 'felt', rgb: [90, 97, 107] } };
 const THEME_NAMES = Object.keys(THEMES);
 
 // ---- Settings ----
 const saved = (() => { try { return JSON.parse(localStorage.getItem('chickenfoot') || '{}'); } catch { return {}; } })();
-const S = Object.assign({ theme: 'felt', muted: false, name: '', n: 4, kinds: ['you', 1, 1, 2, 1, 1], rounds: 10, net: null }, saved);
+const S = Object.assign({ theme: 'felt', muted: false, name: '', n: 4, kinds: ['you', 1, 1, 2, 1, 1, 1, 1], rounds: 10, set: 9, rules: 'cf', net: null }, saved);
+while (S.kinds.length < 8) S.kinds.push(1);
+if (S.set !== 12) S.set = 9;
+if (S.rules !== 'mt') S.rules = 'cf';
 if (!THEMES[S.theme]) S.theme = 'felt';
 const saveS = () => localStorage.setItem('chickenfoot', JSON.stringify(S));
 
@@ -180,6 +188,11 @@ PIPS[6] = [[0, 0], [0, 1], [0, 2], [2, 0], [2, 1], [2, 2]];
 PIPS[7] = [...PIPS[6], [1, 1]];
 PIPS[8] = [[0, 0], [1, 0], [2, 0], [0, 1], [2, 1], [0, 2], [1, 2], [2, 2]];
 PIPS[9] = [...PIPS[8], [1, 1]];
+// 10-12 sit on a 3x4 grid, given as [x, y] fractions of the half-face
+const R4 = [.17, .39, .61, .83], SIDES = [GRID[0], GRID[2]].flatMap(x => R4.map(y => [x, y]));
+PIPS[10] = [...SIDES, [.5, .39], [.5, .61]];
+PIPS[11] = [...SIDES, [.5, .17], [.5, .5], [.5, .83]];
+PIPS[12] = [...SIDES, ...R4.map(y => [.5, y])];
 const speckle = (() => { const c = mk(TW, TH), x = c.getContext('2d'); for (let i = 0; i < 900; i++) { x.fillStyle = Math.random() < .5 ? 'rgba(0,0,0,.025)' : 'rgba(255,255,255,.05)'; x.fillRect(Math.random() * TW, Math.random() * TH, 1.5, 1.5); } return c; })();
 function tileBody(c, back) {
   rr(c, 0, 0, TW, TH, RAD); c.save(); c.clip();
@@ -211,7 +224,7 @@ function makeFace(a, b) {
   c.fillStyle = 'rgba(80,84,90,.5)'; c.fillRect(TW * .14, TH / 2 - 2.5, TW * .72, 3);       // engraved divider
   c.fillStyle = 'rgba(255,255,255,.95)'; c.fillRect(TW * .14, TH / 2 + .5, TW * .72, 1.6);
   const r = TW * .083;
-  [[a, 0], [b, TW]].forEach(([v, y0]) => { for (const [gx, gy] of PIPS[v]) pip(c, TW * GRID[gx], y0 + TW * GRID[gy], r, PIPC[v]); });
+  [[a, 0], [b, TW]].forEach(([v, y0]) => { for (const [gx, gy] of PIPS[v]) v > 9 ? pip(c, TW * gx, y0 + TW * gy, TW * .068, PIPC[v]) : pip(c, TW * GRID[gx], y0 + TW * GRID[gy], r, PIPC[v]); });
   const pr = TW * .052, g = c.createRadialGradient(TW / 2 - pr * .35, TH / 2 - pr * .4, pr * .1, TW / 2, TH / 2, pr); // brass spinner pin
   g.addColorStop(0, '#fff6cf'); g.addColorStop(.45, '#d2ab55'); g.addColorStop(1, '#6e5016');
   c.beginPath(); c.arc(TW / 2, TH / 2, pr, 0, 7); c.fillStyle = g; c.fill(); c.lineWidth = 1; c.strokeStyle = 'rgba(60,40,10,.5)'; c.stroke();
@@ -304,11 +317,11 @@ const hiddenPlaced = new Set(), hiddenHand = new Set();
 const cam = { x: 0, y: 0, s: 40 }, camT = { x: 0, y: 0, s: 40 };
 let zoom = null;        // {s, x, y} when the player has zoomed in
 
-const seatColor = s => SEATC[s % 6];
+const seatColor = s => SEATC[s % 8];
 const myTurn = () => V && V.phase === 'play' && V.me >= 0 && V.turn === V.me;
 function myMoves() {
   if (!V || !V.hand || !myTurn()) return [];
-  const act = E.activeEnds(V);
+  const act = E.activeEnds(V, V.me);
   return V.hand.flatMap(t => act.filter(e => E.has(t, V.ends[e].v)).map(e => ({ t, e })));
 }
 
@@ -400,18 +413,42 @@ function render(now) {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.imageSmoothingQuality = 'high';
   if (V) {
-    const chickenIdx = V.ends.some(e => e.kind === 'toe') ? lastDoubleIdx() : V.ends.some(e => e.kind === 'spoke') ? 0 : -1;
+    const chickenIdx = V.ends.some(e => e.kind === 'toe' || e.kind === 'dbl') ? lastDoubleIdx() : V.ends.some(e => e.kind === 'spoke') ? 0 : -1;
     V.placed.forEach((p, i) => {
       if (hiddenPlaced.has(i)) return;
       const [x, y] = w2s(p.cx, p.cy);
       const halo = mode !== 'demo' && i >= markSince && i > 0 && p.seat !== V.me && V.phase === 'play' ? seatColor(p.seat) : null;
       drawTile(ctx, x, y, cam.s, imgRot(p), face(p.t), { glow: halo, ring: i === chickenIdx ? '#ffcf4a' : null });
     });
+    if (V.rules === 'mt') drawTrainMarkers();
     if (pending && pending.landed) { const [x, y] = w2s(pending.pl.cx, pending.pl.cy); drawTile(ctx, x, y, cam.s, imgRot({ ...pending.pl, t: pending.t }), face(pending.t)); }
     drawGhosts();
     if (mode !== 'demo') drawRack();
   }
   drawFlights(now);
+}
+// Mexican Train: a dot in the owner's colour beside each train's end; open trains get a bigger ringed marker,
+// the Mexican train a gold star.
+function drawTrainMarkers() {
+  const u = cam.s;
+  for (const e of V.ends) {
+    const [x, y] = w2s(e.x + Math.cos(e.th) * .42, e.y + Math.sin(e.th) * .42); // just past the end, on the train's own line
+    ctx.save();
+    if (e.owner === -1) {
+      const r = Math.max(5, u * .27);
+      ctx.beginPath();
+      for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? r * .45 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+      ctx.closePath(); ctx.fillStyle = '#ffcf4a'; ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 4; ctx.fill();
+      ctx.shadowBlur = 0; ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(90,60,0,.6)'; ctx.stroke();
+    } else if (V.open && V.open[e.owner]) {
+      const r = Math.max(5, u * .24);
+      ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = seatColor(e.owner); ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 4; ctx.fill();
+      ctx.shadowBlur = 0; ctx.lineWidth = Math.max(1.5, r * .28); ctx.strokeStyle = '#fff'; ctx.stroke();
+    } else {
+      ctx.beginPath(); ctx.arc(x, y, Math.max(3, u * .12), 0, 7); ctx.fillStyle = seatColor(e.owner); ctx.globalAlpha = .85; ctx.fill();
+    }
+    ctx.restore();
+  }
 }
 function lastDoubleIdx() { for (let i = V.placed.length - 1; i > 0; i--) if (E.isDouble(V.placed[i].t)) return i; return -1; }
 
@@ -520,6 +557,7 @@ function updateHud() {
   const chips = $('#chips');
   if (!V) { chips.innerHTML = ''; $('#status').innerHTML = ''; return; }
   const tot = E.totals(V);
+  chips.classList.toggle('many', V.n > 6);
   chips.innerHTML = V.seats.map((st, s) => { const off = isGone(s); return `<div class="chip${V.phase === 'play' && V.turn === s ? ' on' : ''}${off ? ' gone' : ''}" data-s="${s}" style="--c:${seatColor(s)}" title="${off ? 'Disconnected' : ''}"><i></i><span class="nm">${esc(seatName(s))}</span>${off ? '<span class="off">offline</span>' : isBot(s) ? '<span class="cpu">computer</span>' : ''}<span class="ct">${V.counts[s]}</span><span class="sc">${tot[s]}</span></div>`; }).join('');
   $('#status').innerHTML = statusText();
   // Host: offer a computer stand-in for anyone who's dropped out mid-game.
@@ -536,8 +574,8 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 function statusText() {
   const v = V, info = `<span class="dim">R${v.round + 1}/${v.rounds} · ${v.bone} left</span>`;
   if (v.phase !== 'play') return info;
-  const toes = v.ends.filter(e => e.kind === 'toe').length, spokes = v.ends.filter(e => e.kind === 'spoke').length;
-  const need = spokes ? `${spokes} more on the ${v.double}-${v.double}` : toes ? `Cover the ${chickenVal()}s · ${toes} to go` : '';
+  const toes = v.ends.filter(e => e.kind === 'toe').length, spokes = v.ends.filter(e => e.kind === 'spoke').length, dbl = v.ends.find(e => e.kind === 'dbl');
+  const need = dbl ? `Cover the ${dbl.v}-${dbl.v}` : spokes ? `${spokes} more on the ${v.double}-${v.double}` : toes ? `Cover the ${chickenVal()}s · ${toes} to go` : v.open && v.me >= 0 && v.open[v.me] ? 'Your train is open' : '';
   let who;
   if (myTurn()) who = myMoves().length ? '<b>Your turn</b>' : v.bone && !v.drew ? '<b>No play</b> · drawing' : '<b>No play</b> · passing';
   else who = `${esc(seatName(v.turn))}'s turn`;
@@ -667,7 +705,7 @@ function startLocal() {
     else seats.push({ name: CPU_NAMES[s - 1], kind: 'cpu', level: k });
   }
   leaveNet(true);
-  G = E.newGame(seats, S.rounds); G.game = Date.now();
+  G = E.newGame(seats, S.rounds, Math.random, { set: S.set, rules: S.rules }); G.game = Date.now();
   mode = 'local'; revealed = -1; V = null; saveG(); closeCard();
   localStep();
 }
@@ -684,8 +722,9 @@ function localStep() {
   localTimer = setTimeout(() => { E.autoStep(G); saveG(); localStep(); }, seat.kind === 'cpu' ? E.STEP_MS : 750);
 }
 function localPlay(t, e) {
+  const was = G.turn;
   try { E.play(G, G.turn, t, e); } catch { pending = null; kick(); return; }
-  if (humansIn(G) > 1) revealed = -1;
+  if (humansIn(G) > 1 && G.turn !== was) revealed = -1; // a Mexican Train double keeps the turn: no hand-over
   saveG(); localStep();
 }
 function showPassCard() {
@@ -736,7 +775,7 @@ async function netJoin(code, quiet) {
   catch (e) { if (quiet) { S.net = null; saveS(); showHome(); } else showErr(e); }
 }
 function showErr(e) {
-  const msg = ({ no_such_room: 'No room with that code', room_full: 'That room is full', already_started: 'That game already started', room_closed: 'That room has closed', still_here: 'They’re back online' })[e.code] || e.message || 'Something went wrong';
+  const msg = ({ no_such_room: 'No room with that code', room_full: 'That room is full', already_started: 'That game already started', room_closed: 'That room has closed', still_here: 'They’re back online', too_many_players: 'Double 9 fits 6 players' })[e.code] || e.message || 'Something went wrong';
   const el = $('#overlay').classList.contains('show') && $('#err');
   if (el) el.textContent = msg; else { toast(msg); $('#standin').dataset.k = ''; updateHud(); }
 }
@@ -887,12 +926,16 @@ function showSetup() {
   const kindOpts = [['human', 'Person'], [0, 'Easy'], [1, 'Med'], [2, 'Hard']];
   const rows = Array.from({ length: S.n - 1 }, (_, i) => `<div class="seat"><i style="background:${SEATC[i + 1]}"></i><span class="who">${S.kinds[i + 1] === 'human' ? 'Player ' + (i + 2) : CPU_NAMES[i]}</span>${seg('k' + (i + 1), kindOpts, S.kinds[i + 1])}</div>`).join('');
   card(`<h2>New game</h2>
-    <div class="lbl">Players</div>${seg('pn', [2, 3, 4, 5, 6].map(n => [n, n]), S.n)}
+    <div class="lbl">Game</div>${seg('ru', [['cf', 'Chickenfoot'], ['mt', 'Mexican Train']], S.rules)}
+    <div class="lbl">Set</div>${seg('st', [[9, 'Double 9'], [12, 'Double 12 · up to 8']], S.set)}
+    <div class="lbl">Players</div>${seg('pn', Array.from({ length: E.maxPlayers(S.set) - 1 }, (_, i) => [i + 2, i + 2]), S.n)}
     <div class="seat" style="margin-top:12px"><i style="background:${SEATC[0]}"></i><span class="who">${esc(S.name || 'You')}</span><span style="color:var(--muted)">you</span></div>${rows}
-    <div class="lbl">Rounds</div>${seg('rd', [[1, '1'], [5, '5 · 9 to 5'], [10, '10 · 9 to 0']], S.rounds)}
+    <div class="lbl">Rounds</div>${seg('rd', roundOpts(S.set).map(r => [r, r === 1 ? '1' : `${r} · ${S.set} to ${S.set + 1 - r}`]), S.rounds)}
     <button class="go" id="start">Deal</button>
     <button class="wide" id="back" style="margin-top:8px;background:transparent;color:var(--muted)">Back</button>`, 'setup');
   onSeg('pn', v => { S.n = +v; saveS(); showSetup(); });
+  onSeg('ru', v => { S.rules = v; saveS(); showSetup(); });
+  onSeg('st', v => { const set = +v; S.rounds = fitRounds(S.rounds, S.set, set); S.set = set; S.n = Math.min(S.n, E.maxPlayers(set)); saveS(); showSetup(); });
   for (let i = 1; i < S.n; i++) onSeg('k' + i, v => { S.kinds[i] = v === 'human' ? 'human' : +v; saveS(); showSetup(); });
   onSeg('rd', v => { S.rounds = +v; saveS(); showSetup(); });
   $('#start').onclick = startLocal;
@@ -911,17 +954,20 @@ function showJoinCard(code) {
   if (S.name) go(); else $('#nm').focus();
 }
 function showLobby() {
-  const r = net.room, host = r.seat === 0, n = r.names.length + r.cpus.length, link = location.origin + location.pathname + '#' + r.code;
+  const r = net.room, host = r.seat === 0, n = r.names.length + r.cpus.length, set = r.set || 9, cap = E.maxPlayers(set), link = location.origin + location.pathname + '#' + r.code;
   const roster = [...r.names.map((nm, i) => `<span class="${isGone(i) ? 'gone' : ''}"><i style="background:${SEATC[i]}"></i>${esc(nm)}${i === r.seat ? ' (you)' : ''}${isGone(i) ? ' <em class="off">offline</em>' : ''}</span>`),
     ...r.cpus.map((l, i) => `<span><i style="background:${SEATC[r.names.length + i]}"></i>${CPU_NAMES[i]} · ${LEVELS[l]}${host ? `<button data-rm="${i}">✕</button>` : ''}</span>`)].join('');
   card(`<h2>Room</h2>
     <div class="domino" aria-label="Room ${r.code}: scan the code to join">${qrChickenSvg(link, { bare: true })}<div class="split"></div><div class="code">${r.code}</div><small>Scan to join</small></div>
     <p style="text-align:center;margin:6px 0">Or enter the code at <b>${esc(location.host)}</b></p>
     <div class="row"><button id="share">${navigator.share ? 'Share link' : 'Copy link'}</button></div>
-    <div class="lbl">Players · ${n}/6</div><div class="roster">${roster}</div>
+    ${host ? '' : `<p style="text-align:center;margin:10px 0 0"><b>${RULE_NAMES[r.rules || 'cf']}</b> · double ${set} · ${r.rounds} round${r.rounds > 1 ? 's' : ''}</p>`}
+    <div class="lbl">Players · ${n}/${cap}</div><div class="roster">${roster}</div>
     <div class="lbl">Your name</div><input id="lobbyName" maxlength="14" value="${esc(r.names[r.seat] || '')}" autocomplete="nickname" enterkeyhint="done">
-    ${host ? `${n < 6 ? `<div class="lbl">Add computer</div>${seg('addcpu', [[0, 'Easy'], [1, 'Medium'], [2, 'Hard']], -1)}` : ''}
-      <div class="lbl">Rounds</div>${seg('rd', [[1, '1'], [5, '5'], [10, '10']], r.rounds)}
+    ${host ? `${n < cap ? `<div class="lbl">Add computer</div>${seg('addcpu', [[0, 'Easy'], [1, 'Medium'], [2, 'Hard']], -1)}` : ''}
+      <div class="lbl">Game</div>${seg('ru', [['cf', 'Chickenfoot'], ['mt', 'Mexican Train']], r.rules || 'cf')}
+      <div class="lbl">Set</div>${seg('st', [[9, 'Double 9'], [12, 'Double 12 · up to 8']], set)}
+      <div class="lbl">Rounds</div>${seg('rd', roundOpts(set).map(x => [x, x]), r.rounds)}
       <button class="go" id="start" ${n < 2 ? 'disabled' : ''}>${n < 2 ? 'Waiting for players…' : 'Deal'}</button>`
       : `<p style="text-align:center;margin-top:16px">Waiting for ${esc(r.names[0])} to deal…</p>`}
     <div class="err" id="err"></div>
@@ -930,6 +976,8 @@ function showLobby() {
   if (host) {
     onSeg('addcpu', v => netAct('setup', { cpus: [...r.cpus, +v] }));
     onSeg('rd', v => netAct('setup', { rounds: +v }));
+    onSeg('ru', v => netAct('setup', { rules: v }));
+    onSeg('st', v => netAct('setup', { set: +v, rounds: fitRounds(r.rounds, set, +v) }));
     document.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => netAct('setup', { cpus: r.cpus.filter((_, i) => i !== +b.dataset.rm) }));
     $('#start').onclick = () => netAct('start');
   }
@@ -958,7 +1006,7 @@ function showRoundCard() {
   const iVoted = votes.includes(me), others = votes.filter(s => s !== me).map(s => esc(net.room.names[s]));
   const waitingOn = mode === 'online' && net ? net.room.names.filter((_, s) => !votes.includes(s) && !net.room.bots?.[s]).map(esc) : [];
   const challenge = over && others.length && !iVoted ? `<p class="challenge"><b>${others.join(' and ')}</b> ${others.length > 1 ? 'want' : 'wants'} a rematch!</p>` : '';
-  const nextLabel = !over ? `Next round · ${8 - V.round}-${8 - V.round}` : iVoted ? `Waiting for ${waitingOn.join(', ')}…` : others.length ? 'Accept rematch' : mode === 'online' ? 'Ask for a rematch' : 'Play again';
+  const nd = (V.set || 9) - 1 - V.round, nextLabel = !over ? `Next round · ${nd}-${nd}` : iVoted ? `Waiting for ${waitingOn.join(', ')}…` : others.length ? 'Accept rematch' : mode === 'online' ? 'Ask for a rematch' : 'Play again';
   card(`<h2>${title}</h2><p>${why}${over ? ' Lowest total wins.' : ''}</p>${challenge}<table class="sc">${rows}</table>
     <button class="go" id="next" ${iVoted ? 'disabled' : ''}>${nextLabel}</button>
     <button class="wide" id="menu2" style="margin-top:8px;background:transparent;color:var(--muted)">${mode === 'online' && over ? 'Leave' : 'Menu'}</button>`, 'round');
@@ -970,10 +1018,17 @@ function showRoundCard() {
   $('#menu2').onclick = showMenu;
 }
 function showRules(back) {
-  card(`<h2>How to play</h2><ul class="rules">
-    <li>Double-nine set, 55 tiles. Round 1 starts with the 9-9 in the middle, round 2 with the 8-8, and so on.</li>
-    <li>The first six tiles must go on the 9-9, three each side, before anything else.</li>
-    <li>Match a number to any open end. Play a double crosswise and it becomes a <b>chickenfoot</b>: three tiles must go on it before anyone plays elsewhere.</li>
+  card(`<h2>How to play</h2>
+    <p><b>Chickenfoot</b></p><ul class="rules">
+    <li>Round 1 starts with the top double (9-9, or 12-12 in a double-12 set) in the middle, round 2 with the next one down, and so on.</li>
+    <li>The first six tiles must go on it, three each side, before anything else.</li>
+    <li>Match a number to any open end. Play a double crosswise and it becomes a <b>chickenfoot</b>: three tiles must go on it before anyone plays elsewhere.</li></ul>
+    <p><b>Mexican Train</b></p><ul class="rules">
+    <li>Everyone has a train off the middle double (the dot in your colour), plus the shared <b>Mexican train</b> (the gold star).</li>
+    <li>Play on your own train, the Mexican train, or any open train.</li>
+    <li>Pass and your train opens to everyone (a big ringed marker) until you play on it again.</li>
+    <li>Play a double and go again. It must be covered before anyone plays elsewhere.</li></ul>
+    <p><b>Both</b></p><ul class="rules">
     <li>Can’t play? Draw one. If it fits, it goes down; if not, you pass.</li>
     <li>The round ends when someone goes out or nobody can play. Pips left in your hand score against you; the 0-0 counts 50.</li>
     <li>Lowest total wins.</li></ul>

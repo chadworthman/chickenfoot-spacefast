@@ -1,6 +1,6 @@
 # Chickenfoot
 
-Double-nine Chickenfoot dominoes for 2–6 players: on one device against the computer (easy / medium / hard) or pass-and-play, or on everyone's own phone around a table with a 4-letter room code. Join by scanning a chicken-foot QR code on a domino. Table chat, rematch votes, and a marker when someone's phone disconnects.
+Chickenfoot or Mexican Train dominoes, with a double-9 set (2–6 players) or double-12 (2–8): on one device against the computer (easy / medium / hard) or pass-and-play, or on everyone's own phone around a table with a 4-letter room code. Join by scanning a chicken-foot QR code on a domino. Table chat, rematch votes, and a marker when someone's phone disconnects.
 
 Play: https://chickenfoot.space.fast/
 

@@ -3,13 +3,19 @@
 **Goal:** a good-looking Chickenfoot that friends can play on their own phones at the same table, or solo against the computer. Based on prism's setup: a single page, a tiny room server, and polling.
 
 ## Rules (engine.js)
-- Double-nine set (55 tiles). Deal per player: 2→20, 3→14, 4→11, 5→9, 6→7 (University Games sheet). Knobs are in `RULES`.
-- Round r starts with the double (9−r)-(9−r). Its holder sets it in the middle. If nobody holds it, players draw in turn until it turns up. The next seat leads.
+- Double-nine set (55 tiles; see below for double-12). Deal per player: 2→20, 3→14, 4→11, 5→9, 6→7 (University Games sheet). Knobs are in `RULES`.
+- Round r starts with the double (set−r)-(set−r). Its holder sets it in the middle. If nobody holds it, players draw in turn until it turns up. The next seat leads.
 - Six tiles go on the starting double first (three toes each side). After that, any open end can be played. A double is laid crosswise and becomes a chickenfoot: its three toes must be covered before anyone plays elsewhere.
 - No play: draw one. If the drawn tile fits, it must be played; otherwise pass. The round is blocked when the boneyard is empty and nobody can play.
 - Score = pips left in hand, with the 0-0 counting 50. 1, 5 or 10 rounds. Lowest total wins.
 - Board geometry: tiles are 1×2 units. A line carries on straight. If the next tile would overlap something, the line bends by 20°, then steps out a short gap, then bends 40°; sharp turns come last so open ends stay easy to read. Chickenfoot toes splay ±50° from 0.95 units apart. In 200 simulated rounds there were no overlaps; 0.4% of placements turn more than 40°, and 2% leave a gap.
 - Tried and dropped: making long lines curl toward the centre to keep the table small. It bent toes backwards and barely shrank the board.
+
+## Sets and Mexican Train
+- `TILES` holds the double-12 set (91 tiles). Ids 0–54 are the double-9 set in its original order, so older saved games and rooms still decode; `tilesFor(set)` picks a game's tiles. `G.set` (9 or 12) and `G.rules` ('cf' or 'mt') default to 9 / Chickenfoot when missing.
+- Double-12 deals 15 (2–4 players), 12 (5–6) or 10 (7–8), and allows up to 8 seats. Rounds: 1 / half / full = 1/5/10 or 1/7/13, counting down from the top double.
+- Mexican Train: the starting double is a hub with n+1 trains around it (seat 0's at the top, the Mexican train last). Ends carry `owner` (a seat, or -1 for the Mexican train), and `G.open[s]` marks open trains. A player may use their own train, the Mexican train and open trains. Passing opens your train; playing on it closes it. A double leaves one `dbl` end that must be covered before anything else, and the same player goes again. A round is blocked only when no tile fits any end, whoever owns it, because passing opens trains.
+- The table draws a dot in the owner's colour just past each train's end, a bigger ringed disc for an open train, and a gold star for the Mexican train. With 7–8 players, chips get compact on phones.
 
 ## Computer players
 - Easy: random legal move. Medium: dump the biggest tile. Hard: tries each move in about 24 quick simulated finishes of the round (others' hands guessed from the unseen tiles), then keeps the best. It scores 8–40% fewer points than medium, at about 10 ms per move.
