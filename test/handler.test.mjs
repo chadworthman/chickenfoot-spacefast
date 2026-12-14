@@ -98,3 +98,21 @@ test('host can let a computer play for someone offline; they get the seat back o
   const back = await call('GET', `/api/room/${a.code}?token=${b.token}`); // Bob returns
   assert.equal(back.back, 1); assert.deepEqual(back.room.bots, [false, false]); assert.equal(back.room.v.seats[1].kind, 'human');
 });
+
+test('lobby: double-12 and Mexican Train; the set caps the table', async () => {
+  const a = await call('POST', '/api/room', { name: 'Ann' });
+  assert.equal(a.room.set, 9); assert.equal(a.room.rules, 'cf');
+  let r = (await call('POST', `/api/room/${a.code}/setup`, { token: a.token, set: 12, rules: 'mt', rounds: 13, cpus: [1, 1, 1, 1, 1, 1, 1, 1] })).room;
+  assert.equal(r.set, 12); assert.equal(r.rules, 'mt'); assert.equal(r.rounds, 13);
+  assert.equal(r.cpus.length, 7, '8 seats with double-12');
+  assert.equal((await call('POST', `/api/room/${a.code}/join`, { name: 'Bob' })).error, 'room_full');
+  r = (await call('POST', `/api/room/${a.code}/setup`, { token: a.token, set: 9 })).room;
+  assert.equal(r.cpus.length, 5, 'double-9 trims to 6 seats'); assert.equal(r.rounds, 10);
+  r = (await call('POST', `/api/room/${a.code}/setup`, { token: a.token, set: 12, cpus: [1] })).room;
+  for (const nm of ['B', 'C', 'D', 'E', 'F', 'G']) await call('POST', `/api/room/${a.code}/join`, { name: nm });
+  assert.equal((await call('POST', `/api/room/${a.code}/setup`, { token: a.token, set: 9 })).error, 'too_many_players');
+  r = (await call('POST', `/api/room/${a.code}/start`, { token: a.token })).room;
+  assert.equal(r.v.n, 8); assert.equal(r.v.set, 12); assert.equal(r.v.rules, 'mt');
+  assert.equal(r.v.ends.length, 9);
+  assert.equal(E.name(r.v.placed[0].t), '12-12');
+});

@@ -4,7 +4,7 @@
 // POST /api/room                      {name}                 -> {code, token, room}
 // POST /api/room/:code/join           {name, token?}         -> {token, room}
 // GET  /api/room/:code?token=&v=                             -> {room, seen} | {same:1, seen}   (seen: ms since each person's last poll)
-// POST /api/room/:code/setup          {token, cpus, rounds}  host, lobby: computer seats (levels) and round count
+// POST /api/room/:code/setup          {token, cpus, rounds, set, rules}  host, lobby: computer seats (levels), round count, double-9/12, 'cf'/'mt'
 // POST /api/room/:code/start          {token}                host
 // POST /api/room/:code/move           {token, seq, t, e}
 // POST /api/room/:code/next           {token, round}         anyone: deal the next round
@@ -15,8 +15,9 @@
 import * as E from './engine-server.js'; // exact copy of lib/engine.js (Spacefast keeps handler imports server-only; dev.mjs syncs it)
 
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ', TOKCH = LETTERS + 'abcdefghijkmnpqrstuvwxyz23456789';
-const MAXP = 6, ROOM_TTL = 3 * 24 * 3600 * 1000;
-const CPU_NAMES = ['Henny', 'Clucky', 'Nugget', 'Pecky', 'Drumstick'];
+const ROOM_TTL = 3 * 24 * 3600 * 1000;
+const CPU_NAMES = ['Henny', 'Clucky', 'Nugget', 'Pecky', 'Drumstick', 'Wishbone', 'Feathers'];
+const setOf = r => (r.set === 12 ? 12 : 9), opts = r => ({ set: setOf(r), rules: r.rules === 'mt' ? 'mt' : 'cf' });
 let ready = false;
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), {
@@ -30,7 +31,7 @@ const seatsOf = r => [...r.players.map(p => (p.bot ? { name: p.name, kind: 'cpu'
 const seatOf = (r, token) => (token ? r.players.findIndex(p => p.token === token) : -1);
 
 function view(r, ver, seat) {
-  return { code: r.code, game: r.game, ver, seat, names: r.players.map(p => p.name), cpus: r.cpus, rounds: r.rounds,
+  return { code: r.code, game: r.game, ver, seat, names: r.players.map(p => p.name), cpus: r.cpus, rounds: r.rounds, set: setOf(r), rules: opts(r).rules,
     started: !!r.G, leftBy: r.leftBy ?? null, chat: r.chat || [], rematch: r.votes || [], bots: r.players.map(p => !!p.bot), v: r.G ? E.viewOf(r.G, seat) : null };
 }
 
@@ -130,7 +131,7 @@ export default {
         let seat = seatOf(room, body.token);
         if (seat >= 0) room.players[seat].name = cleanName(body.name || room.players[seat].name); // rejoin after reload
         else if (room.G) return fail(409, 'already_started');
-        else if (room.players.length + room.cpus.length >= MAXP) return fail(409, 'room_full');
+        else if (room.players.length + room.cpus.length >= E.maxPlayers(setOf(room))) return fail(409, 'room_full');
         else { seat = room.players.length; room.players.push({ name: cleanName(body.name), token: rand(24, TOKCH) }); }
         if (await store(db, room, ver)) return json({ token: room.players[seat].token, room: view(room, ver + 1, seat) });
         continue;
@@ -173,8 +174,16 @@ export default {
       if (action === 'setup') {
         if (seat !== 0) return fail(403, 'not_host');
         if (room.G) return reply(room, ver, seat);
-        if (Array.isArray(body.cpus)) room.cpus = body.cpus.slice(0, MAXP - room.players.length).map(l => [0, 1, 2].includes(l) ? l : 1);
-        if (Number.isInteger(body.rounds)) room.rounds = Math.max(1, Math.min(10, body.rounds));
+        if (body.set === 9 || body.set === 12) {
+          if (room.players.length > E.maxPlayers(body.set)) return fail(409, 'too_many_players');
+          room.set = body.set;
+        }
+        if (body.rules === 'cf' || body.rules === 'mt') room.rules = body.rules;
+        const cap = E.maxPlayers(setOf(room)) - room.players.length;
+        if (Array.isArray(body.cpus)) room.cpus = body.cpus.map(l => [0, 1, 2].includes(l) ? l : 1);
+        room.cpus = room.cpus.slice(0, cap); // a smaller set drops the extra computers
+        if (Number.isInteger(body.rounds)) room.rounds = body.rounds;
+        room.rounds = Math.max(1, Math.min(setOf(room) + 1, room.rounds));
         if (await store(db, room, ver)) return reply(room, ver + 1, seat);
         continue;
       }
@@ -184,7 +193,7 @@ export default {
         if (room.G) return reply(room, ver, seat);
         const seats = seatsOf(room);
         if (seats.length < 2) return fail(409, 'need_two_players');
-        room.G = E.newGame(seats, room.rounds); room.G.at = Date.now();
+        room.G = E.newGame(seats, room.rounds, Math.random, opts(room)); room.G.at = Date.now();
         if (await store(db, room, ver)) return reply(room, ver + 1, seat);
         continue;
       }
@@ -211,7 +220,7 @@ export default {
         if (G.phase !== 'over' || body.game !== room.game) return reply(room, ver, seat);
         room.votes = [...new Set([...(room.votes || []), seat])];
         if (room.players.every((p, s) => p.bot || room.votes.includes(s))) { // stand-ins don't vote // everyone's in: deal a new game
-          room.game++; room.votes = []; room.G = E.newGame(seatsOf(room), room.rounds); room.G.at = Date.now();
+          room.game++; room.votes = []; room.G = E.newGame(seatsOf(room), room.rounds, Math.random, opts(room)); room.G.at = Date.now();
         }
         if (await store(db, room, ver)) return reply(room, ver + 1, seat);
         continue;
