@@ -4,11 +4,18 @@
 // Board geometry is in tile units: a tile is 1 wide and 2 long. Each placed tile stores its centre,
 // the angle of its long axis, and which value sits at the "top" (the -axis end).
 
+// Ids 0-54 are the double-9 set in its original order (old saved games still decode); 55-90 add the tiles with a 10-12.
 export const TILES = [];
-for (let a = 0; a <= 9; a++) for (let b = a; b <= 9; b++) TILES.push([a, b]); // double-9 set: 55 tiles
+for (let a = 0; a <= 9; a++) for (let b = a; b <= 9; b++) TILES.push([a, b]);
+for (let b = 10; b <= 12; b++) for (let a = 0; a <= b; a++) TILES.push([a, b]);
+export const SETS = [9, 12];
+export const tilesFor = set => TILES.map((_, i) => i).filter(i => TILES[i][1] <= set && TILES[i][0] <= set);
+export const maxPlayers = set => (set === 12 ? 8 : 6);
+const setOf = G => G.set || 9;
 
 export const RULES = {
-  deal: { 2: 20, 3: 14, 4: 11, 5: 9, 6: 7 }, // tiles per player (University Games double-9 sheet)
+  deal: { 9: { 2: 20, 3: 14, 4: 11, 5: 9, 6: 7 },               // tiles per player (University Games double-9 sheet)
+          12: { 2: 15, 3: 15, 4: 15, 5: 12, 6: 12, 7: 10, 8: 10 } }, // the usual double-12 table
   doubleBlank: 50,                             // 0-0 left in hand scores 50
   toeAngle: 50 * Math.PI / 180,                // how far the outer toes of a chickenfoot splay
 };
@@ -20,6 +27,7 @@ export const points = t => TILES[t][0] + TILES[t][1] || RULES.doubleBlank;
 export const idOf = (a, b) => TILES.findIndex(([x, y]) => (x === a && y === b) || (x === b && y === a));
 export const name = t => TILES[t][0] + '-' + TILES[t][1];
 export const handPoints = h => h.reduce((s, t) => s + points(t), 0);
+export const dealFor = (set, n) => RULES.deal[set === 12 ? 12 : 9][n];
 export const totals = G => G.scores.map(r => r.reduce((a, b) => a + b, 0));
 
 function shuffle(a, rng) {
@@ -27,9 +35,11 @@ function shuffle(a, rng) {
   return a;
 }
 
-// seats: [{name, kind:'human'|'cpu', level:0|1|2}], rounds: 1..10 (starting doubles 9-9 downwards)
-export function newGame(seats, rounds = 10, rng = Math.random) {
-  const G = { v: 1, n: seats.length, seats, rounds: Math.max(1, Math.min(10, rounds)), round: 0, scores: seats.map(() => []), phase: 'play' };
+// seats: [{name, kind:'human'|'cpu', level:0|1|2}], rounds: 1..set+1 (starting doubles set-set downwards)
+// opts: {set: 9|12, rules: 'cf' (Chickenfoot) | 'mt' (Mexican Train)}
+export function newGame(seats, rounds = 10, rng = Math.random, opts = {}) {
+  const set = opts.set === 12 ? 12 : 9, rules = opts.rules === 'mt' ? 'mt' : 'cf';
+  const G = { v: 1, n: seats.length, seats, set, rules, rounds: Math.max(1, Math.min(set + 1, rounds)), round: 0, scores: seats.map(() => []), phase: 'play' };
   startRound(G, rng);
   return G;
 }
@@ -78,9 +88,9 @@ export function placement(G, e, t) {
 
 // ---- Round flow ----
 export function startRound(G, rng = Math.random) {
-  const n = G.n, d = 9 - G.round, sp = idOf(d, d);
-  const bone = shuffle(TILES.map((_, i) => i), rng);
-  G.hands = Array.from({ length: n }, () => bone.splice(0, RULES.deal[n]));
+  const n = G.n, d = setOf(G) - G.round, sp = idOf(d, d);
+  const bone = shuffle(tilesFor(setOf(G)), rng);
+  G.hands = Array.from({ length: n }, () => bone.splice(0, dealFor(setOf(G), n)));
   Object.assign(G, { bone, placed: [], ends: [], drew: false, phase: 'play', out: null, last: null, double: d, found: null, seq: (G.seq || 0) + 1 });
   let holder = G.hands.findIndex(h => h.includes(sp));
   if (holder < 0) { // nobody has it: draw in turn until it turns up
@@ -90,26 +100,43 @@ export function startRound(G, rng = Math.random) {
   }
   G.hands[holder] = G.hands[holder].filter(t => t !== sp);
   G.placed.push({ t: sp, cx: 0, cy: 0, ang: Math.PI / 2, th: 0, top: d, seat: holder });
-  for (const th of [0, Math.PI]) for (const k of [-1, 0, 1]) G.ends.push(toeEnd(0, 0, th, k, d, 'spoke'));
+  if (G.rules === 'mt') { // Mexican Train: the double is the hub; a train per seat (seat 0 at the top) plus the Mexican train (owner -1)
+    const k = n + 1, r = Math.max(1.35, k * 1.15 / (2 * Math.PI));
+    for (let i = 0; i < k; i++) { const th = -Math.PI / 2 + 2 * Math.PI * i / k; G.ends.push({ x: Math.cos(th) * r, y: Math.sin(th) * r, th, v: d, kind: 'train', owner: i < n ? i : -1 }); }
+    G.open = Array(n).fill(false);
+  } else for (const th of [0, Math.PI]) for (const k of [-1, 0, 1]) G.ends.push(toeEnd(0, 0, th, k, d, 'spoke'));
   G.starter = holder;
   G.turn = (holder + 1) % n;
 }
 
-// Until the spinner's six toes (or a chickenfoot's three) are down, only those ends can be played.
-export function activeEnds(G) {
+// Chickenfoot: until the spinner's six toes (or a chickenfoot's three) are down, only those ends can be played.
+// Mexican Train: an uncovered double must be covered first; otherwise your own train, the Mexican train and open trains.
+const mayUse = (G, e, s) => e.owner === s || e.owner === -1 || !!(G.open && G.open[e.owner]);
+export function activeEnds(G, s = G.turn) {
+  if (G.rules === 'mt') {
+    const dbl = [], ok = [];
+    G.ends.forEach((e, i) => { if (e.kind === 'dbl') dbl.push(i); if (mayUse(G, e, s)) ok.push(i); });
+    return dbl.length ? dbl : ok;
+  }
   const forced = [], all = [];
   G.ends.forEach((e, i) => { all.push(i); if (e.kind !== 'line') forced.push(i); });
   return forced.length ? forced : all;
 }
 export function legalMoves(G, s) {
-  const out = [], act = activeEnds(G);
+  const out = [], act = activeEnds(G, s);
   for (const t of G.hands[s]) for (const e of act) if (has(t, G.ends[e].v)) out.push({ t, e });
   return out;
 }
 export const chicken = G => G.ends.filter(e => e.kind === 'toe').length; // toes still to cover
 export const spokes = G => G.ends.filter(e => e.kind === 'spoke').length;
 
-const blocked = G => G.bone.length === 0 && G.seats.every((_, s) => legalMoves(G, s).length === 0);
+// Mexican Train: passing opens trains, so the round is only stuck when no tile fits any end, ownership aside.
+function blocked(G) {
+  if (G.bone.length) return false;
+  if (G.rules !== 'mt') return G.seats.every((_, s) => legalMoves(G, s).length === 0);
+  const dbl = G.ends.filter(e => e.kind === 'dbl'), ends = dbl.length ? dbl : G.ends;
+  return G.hands.every(h => !h.some(t => ends.some(e => has(t, e.v))));
+}
 // What the player on turn has to do next.
 export function needs(G) {
   if (G.phase !== 'play') return G.phase;
@@ -124,13 +151,17 @@ export function play(G, s, t, e) {
   const end = G.ends[e], p = G.sim ? { cx: 0, cy: 0, ang: 0, th: 0, top: end.v } : placement(G, e, t);
   G.placed.push({ t, cx: p.cx, cy: p.cy, ang: p.ang, th: p.th, top: p.top, seat: s });
   G.ends.splice(e, 1);
-  if (isDouble(t)) for (const k of [-1, 0, 1]) G.ends.push(toeEnd(p.cx, p.cy, p.th, k, end.v, 'toe'));
-  else { const [dx, dy] = dir(p.th); G.ends.push({ x: p.cx + dx * 1.04, y: p.cy + dy * 1.04, th: p.th, v: other(t, end.v), kind: 'line' }); }
+  const mt = G.rules === 'mt', [dx, dy] = dir(p.th);
+  if (isDouble(t)) {
+    if (mt) G.ends.push({ ...toeEnd(p.cx, p.cy, p.th, 0, end.v, 'dbl'), owner: end.owner });
+    else for (const k of [-1, 0, 1]) G.ends.push(toeEnd(p.cx, p.cy, p.th, k, end.v, 'toe'));
+  } else G.ends.push({ x: p.cx + dx * 1.04, y: p.cy + dy * 1.04, th: p.th, v: other(t, end.v), kind: mt ? 'train' : 'line', ...(mt ? { owner: end.owner } : {}) });
+  if (mt && end.owner === s) G.open[s] = false;
   G.hands[s] = G.hands[s].filter(x => x !== t);
   G.last = { seat: s, kind: 'play', t };
   G.drew = false; G.seq++;
   if (!G.hands[s].length) endRound(G, s);
-  else G.turn = (s + 1) % G.n;
+  else if (!(mt && isDouble(t))) G.turn = (s + 1) % G.n; // Mexican Train: a double earns another go
   return G.placed.length - 1;
 }
 export function draw(G, s) {
@@ -146,6 +177,7 @@ export function pass(G, s) {
   if (G.turn !== s || (need !== 'pass' && need !== 'blocked')) throw new Error('cannot_pass');
   if (need === 'blocked') return endRound(G, null);
   G.last = { seat: s, kind: 'pass' };
+  if (G.rules === 'mt') G.open[s] = true; // no play: your train opens to everyone
   G.drew = false; G.seq++;
   G.turn = (s + 1) % G.n;
 }
@@ -171,16 +203,17 @@ export function cpuMove(G, s, level = 1, rng = Math.random) {
   let best = null, bestScore = -Infinity;
   const hand = G.hands[s];
   let unseen = null, nextLow = Infinity;
-  if (level >= 2) {
+  const cf = level >= 2 && G.rules !== 'mt'; // the toe forecast is Chickenfoot-only; Mexican Train's hard level relies on search
+  if (cf) {
     const seen = new Set([...hand, ...G.placed.map(p => p.t)]);
-    unseen = Array(10).fill(0);
+    unseen = Array(setOf(G) + 1).fill(0);
     TILES.forEach(([a, b], t) => { if (!seen.has(t)) { unseen[a]++; if (a !== b) unseen[b]++; } });
     for (let k = 1; k < G.n; k++) nextLow = Math.min(nextLow, G.hands[(s + k) % G.n].length);
   }
   for (const m of moves) {
     const dbl = isDouble(m.t), v = G.ends[m.e].v;
     let sc = points(m.t) + (dbl ? 2 : 0) + rng() * 0.5;
-    if (level >= 2) {
+    if (cf) {
       // Ends after this move, and how many of my remaining tiles could still go down.
       const ends = G.ends.filter((_, i) => i !== m.e).map(e => ({ v: e.v, kind: e.kind }));
       if (dbl) for (let k = 0; k < 3; k++) ends.push({ v, kind: 'toe' }); else ends.push({ v: other(m.t, v), kind: 'line' });
@@ -214,6 +247,7 @@ export function viewOf(G, me) {
     bone: G.bone.length, counts: G.hands.map(h => h.length), hand: me >= 0 ? G.hands[me].slice() : null, me,
     turn: G.turn, phase: G.phase, drew: G.drew, last: G.last, double: G.double, found: G.found, out: G.out,
     starter: G.starter, seq: G.seq, hands: G.phase === 'play' ? null : G.hands,
+    set: setOf(G), rules: G.rules || 'cf', open: G.open || null,
   };
 }
 
@@ -222,7 +256,7 @@ export function viewOf(G, me) {
 export const SEARCH = { playouts: 24, maxSteps: 400 };
 function searchMove(G, s, moves, rng) {
   const mine = new Set(G.hands[s]), seen = new Set([...mine, ...G.placed.map(p => p.t)]);
-  const unseen = TILES.map((_, i) => i).filter(t => !seen.has(t));
+  const unseen = tilesFor(setOf(G)).filter(t => !seen.has(t));
   const per = Math.max(4, Math.round(SEARCH.playouts * 6 / Math.max(6, moves.length)));
   let best = moves[0], bestScore = Infinity;
   for (const m of moves) {
@@ -230,7 +264,7 @@ function searchMove(G, s, moves, rng) {
     for (let k = 0; k < per; k++) {
       const pool = shuffle(unseen.slice(), rng);
       const H = G.hands.map((h, i) => (i === s ? h.slice() : pool.splice(0, h.length)));
-      const S = { n: G.n, seats: G.seats, hands: H, bone: pool, placed: G.placed.slice(), ends: G.ends.slice(), turn: s, drew: G.drew,
+      const S = { n: G.n, seats: G.seats, set: G.set, rules: G.rules, open: G.open && G.open.slice(), hands: H, bone: pool, placed: G.placed.slice(), ends: G.ends.slice(), turn: s, drew: G.drew,
         phase: 'play', round: 0, rounds: 1, scores: G.seats.map(() => []), seq: 0, sim: true };
       play(S, s, m.t, m.e);
       for (let step = 0; S.phase === 'play' && step < SEARCH.maxSteps; step++) {
