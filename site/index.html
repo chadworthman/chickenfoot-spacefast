@@ -154,6 +154,7 @@ body.landing #top{display:none}
 <script type="module">
 import * as E from './lib/engine.js';
 import { qrChickenSvg } from './lib/qr.js';
+import { elastic, ghost } from './lib/elastic.js';
 const $ = s => document.querySelector(s);
 const cv = $('#cv'), ctx = cv.getContext('2d');
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -170,11 +171,12 @@ const THEME_NAMES = Object.keys(THEMES);
 
 // ---- Settings ----
 const saved = (() => { try { return JSON.parse(localStorage.getItem('chickenfoot') || '{}'); } catch { return {}; } })();
-const S = Object.assign({ theme: 'felt', muted: false, name: '', n: 4, kinds: ['you', 1, 1, 2, 1, 1, 1, 1], rounds: 10, set: 9, rules: 'cf', net: null }, saved);
+const S = Object.assign({ theme: 'felt', muted: false, name: '', n: 4, kinds: ['you', 1, 1, 2, 1, 1, 1, 1], rounds: 10, set: 9, rules: 'cf', net: null, board: 'elastic' }, saved);
 while (S.kinds.length < 8) S.kinds.push(1);
 if (S.set !== 12) S.set = 9;
 if (S.rules !== 'mt') S.rules = 'cf';
 if (!THEMES[S.theme]) S.theme = 'felt';
+if (S.board !== 'classic') S.board = 'elastic';
 const saveS = () => localStorage.setItem('chickenfoot', JSON.stringify(S));
 
 // ---- Tile sprites: white tiles with coloured drilled pips, built once at high resolution with mipmaps ----
@@ -429,6 +431,7 @@ function frame(now) {
     const d = camT[key] - cam[key];
     if (Math.abs(d) > (key === 's' ? .02 : .002)) { cam[key] += d * k; moving = true; } else cam[key] = camT[key];
   }
+  if (glide(dt)) moving = true;
   render(now);
   if (moving || flights.length) kick(); else lastT = 0;
 }
@@ -441,9 +444,9 @@ function render(now) {
     const chickenIdx = V.ends.some(e => e.kind === 'toe' || e.kind === 'dbl') ? lastDoubleIdx() : V.ends.some(e => e.kind === 'spoke') ? 0 : -1;
     V.placed.forEach((p, i) => {
       if (hiddenPlaced.has(i)) return;
-      const [x, y] = w2s(p.cx, p.cy);
+      const d = disp[i] || p, [x, y] = w2s(d.cx, d.cy);
       const halo = mode !== 'demo' && i >= markSince && i > 0 && p.seat !== V.me && V.phase === 'play' ? seatColor(p.seat) : null;
-      drawTile(ctx, x, y, cam.s, imgRot(p), face(p.t), { glow: halo, ring: i === chickenIdx ? '#ffcf4a' : null });
+      drawTile(ctx, x, y, cam.s, imgRot({ ...p, ang: d.ang }), face(p.t), { glow: halo, ring: i === chickenIdx ? '#ffcf4a' : null });
     });
     if (V.rules === 'mt') drawTrainMarkers();
     if (pending && pending.landed) { const [x, y] = w2s(pending.pl.cx, pending.pl.cy); drawTile(ctx, x, y, cam.s, imgRot({ ...pending.pl, t: pending.t }), face(pending.t)); }
@@ -457,7 +460,8 @@ function render(now) {
 function drawTrainMarkers() {
   const u = cam.s;
   for (const e of V.ends) {
-    const [x, y] = w2s(e.x + Math.cos(e.th) * .42, e.y + Math.sin(e.th) * .42); // just past the end, on the train's own line
+    const [ex, ey, eth] = onDisp(e.from ?? 0, e.x, e.y, e.th);
+    const [x, y] = w2s(ex + Math.cos(eth) * .42, ey + Math.sin(eth) * .42); // just past the end, on the train's own line
     ctx.save();
     if (e.owner === -1) {
       const r = Math.max(5, u * .27);
@@ -481,7 +485,7 @@ let ghosts = [];
 function computeGhosts() {
   const had = ghosts.length;
   ghosts = [];
-  if (sel != null && !pending) for (const m of myMoves()) if (m.t === sel) ghosts.push({ ...m, pl: E.placement(V, m.e, m.t) });
+  if (sel != null && !pending) for (const m of myMoves()) if (m.t === sel) ghosts.push({ ...m, pl: S.board === 'elastic' ? ghost(V, m.e, m.t) : E.placement(V, m.e, m.t) });
   if (had || ghosts.length) fitCamera(false);
 }
 function drawGhosts() {
@@ -544,11 +548,52 @@ const bonePos = (i = V ? V.bone : 0) => { const L = heapLayout(); if (!L) return
 function boardPos(p, t) { return () => { const [x, y] = w2s(p.cx, p.cy); return { x, y, w: cam.s, rot: imgRot({ ...p, t }) }; }; }
 function rackPos(t) { return () => { const r = rack.tiles.find(r => r.t === t); return r ? { x: r.x, y: r.y, w: r.w, rot: 0 } : bonePos(); }; }
 
+// ---- Board layout: the engine's fixed spots ('classic'), or elastic lines that bend out of each other's way ----
+// The view keeps the engine's geometry in v.raw; v.placed / v.ends hold what's drawn. disp[i] is where tile i is
+// drawn right now: it glides to its spot, so when a leg swings clear the whole line moves smoothly.
+let ELS = null;
+const disp = [];
+function board(v) {
+  v.raw = v.raw || { placed: v.placed, ends: v.ends };
+  if (S.board !== 'elastic') { v.placed = v.raw.placed; v.ends = v.raw.ends; return v; }
+  const L = elastic({ ...v, placed: v.raw.placed, ends: v.raw.ends }, ELS);
+  ELS = L.state; v.placed = L.placed; v.ends = L.ends;
+  return v;
+}
+function cycleBoard() {
+  S.board = S.board === 'elastic' ? 'classic' : 'elastic'; saveS();
+  if (V) { V = board(V); computeGhosts(); fitCamera(false); }
+  kick(); toast('Lines: ' + (S.board === 'elastic' ? 'elastic' : 'fixed'));
+}
+function glide(dt) {
+  if (!V) return false;
+  const k = reduceMotion ? 1 : 1 - Math.exp(-dt / 520);
+  let moving = false;
+  disp.length = Math.min(disp.length, V.placed.length);
+  V.placed.forEach((p, i) => {
+    const d = disp[i];
+    if (!d) { disp[i] = { cx: p.cx, cy: p.cy, ang: p.ang }; return; }
+    let da = p.ang - d.ang; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
+    const dx = p.cx - d.cx, dy = p.cy - d.cy;
+    if (Math.abs(dx) + Math.abs(dy) + Math.abs(da) < .002) { d.cx = p.cx; d.cy = p.cy; d.ang = p.ang; return; }
+    d.cx += dx * k; d.cy += dy * k; d.ang += da * k; moving = true;
+  });
+  return moving;
+}
+// A point fixed to tile i (e.g. an open end) as tile i is drawn right now.
+function onDisp(i, x, y, th) {
+  const p = V.placed[i], d = disp[i];
+  if (!d || (d.cx === p.cx && d.cy === p.cy && d.ang === p.ang)) return [x, y, th];
+  const r = d.ang - p.ang, c = Math.cos(r), sn = Math.sin(r), dx = x - p.cx, dy = y - p.cy;
+  return [d.cx + dx * c - dy * sn, d.cy + dx * sn + dy * c, th + r];
+}
+
 // ---- Applying a new view: animate what changed ----
 let newTiles = new Set();
 function setView(nv) {
-  const ov = V; V = nv;
+  const ov = V; V = board(nv);
   if (!ov || ov.round !== nv.round || nv.seq < ov.seq || nv.placed.length < ov.placed.length || (nv.game ?? 0) !== (ov.game ?? 0) || ov.me !== nv.me) {
+    if (!ov || ov.round !== nv.round || (nv.game ?? 0) !== (ov.game ?? 0)) disp.length = 0;
     hiddenPlaced.clear(); hiddenHand.clear(); flights.length = 0; pending = null; sel = null; zoom = null; newTiles = new Set();
     markSince = nv.placed.length;
     layoutRack(); computeGhosts(); fitCamera(!ov || ov.round !== nv.round); updateHud(); return;
@@ -1074,6 +1119,7 @@ function showMenu() {
     <button id="mNew">New game on this device</button>
     <button id="mHome">${mode === 'online' ? 'Leave room' : 'Host or join a game'}</button>
     <button id="mTheme">Table: ${S.theme}</button>
+    <button id="mBoard">Lines: ${S.board === 'elastic' ? 'elastic' : 'fixed'}</button>
     <button id="mSnd">Sound: ${S.muted ? 'off' : 'on'}</button>
     <button id="mRules">How to play</button>
     <button id="mLand">Title screen</button></div>
@@ -1081,6 +1127,7 @@ function showMenu() {
   $('#mNew').onclick = () => { if (mode === 'online' && !confirm('Leave this room?')) return; leaveNet(false); showSetup(); };
   $('#mHome').onclick = () => { if (mode === 'online') { if (!confirm('Leave this room? It ends the game for everyone.')) return; leaveNet(false); mode = null; } showHome(); };
   $('#mTheme').onclick = () => { cycleTheme(); showMenu(); };
+  $('#mBoard').onclick = () => { cycleBoard(); showMenu(); };
   $('#mSnd').onclick = () => { S.muted = !S.muted; saveS(); if (!S.muted) audio(); showMenu(); };
   $('#mRules').onclick = () => showRules(showMenu);
   $('#mLand').onclick = () => { if (mode === 'online') { if (!confirm('Leave this room?')) return; leaveNet(false); } clearTimeout(localTimer); showLanding(); };
@@ -1091,6 +1138,7 @@ $('#menuBtn').onclick = () => { audio(); if ($('#overlay').classList.contains('s
 addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return;
   if (e.key === 't') cycleTheme();
+  else if (e.key === 'b') cycleBoard();
   else if (e.key === 'm') { S.muted = !S.muted; saveS(); if (!S.muted) audio(); toast(S.muted ? 'Sound off' : 'Sound on'); }
   else if (e.key === 'Escape' && $('#card').dataset.k === 'menu') $('#mClose').click();
 });
