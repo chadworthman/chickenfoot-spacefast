@@ -195,3 +195,24 @@ test('server copy of the engine matches lib/engine.js (run node dev.mjs to sync)
   const { readFileSync } = await import('node:fs');
   assert.equal(readFileSync(new URL('../site/engine-server.js', import.meta.url), 'utf8'), readFileSync(new URL('../site/lib/engine.js', import.meta.url), 'utf8'));
 });
+
+test('board layout: no overlapping tiles in full games, double-9 and double-12', () => {
+  const d = t => [Math.cos(t), Math.sin(t)];
+  const overlap = (a, b) => { // separating-axis test on 2x1 tiles, with a hair of tolerance for tiles that touch
+    const ua = d(a.ang), ub = d(b.ang), dx = b.cx - a.cx, dy = b.cy - a.cy;
+    const r = (u, lx, ly) => 0.97 * Math.abs(u[0] * lx + u[1] * ly) + 0.47 * Math.abs(-u[1] * lx + u[0] * ly);
+    return [ua, [-ua[1], ua[0]], ub, [-ub[1], ub[0]]].every(([lx, ly]) => Math.abs(dx * lx + dy * ly) <= r(ua, lx, ly) + r(ub, lx, ly));
+  };
+  let bad = 0, boards = 0;
+  for (const [set, n] of [[9, 2], [9, 4], [9, 6], [12, 2], [12, 4], [12, 6], [12, 8]]) for (let i = 0; i < 6; i++) {
+    const rng = seeded(500 + i * 31 + n), G = E.newGame(seats(n, 1), 3, rng, { set, rules: 'cf' });
+    const check = () => { const P = G.placed; boards++; for (let a = 0; a < P.length; a++) for (let b = 0; b < a; b++) if (overlap(P[a], P[b])) bad++; };
+    for (let s = 0; G.phase !== 'over' && s < 20000; s++) {
+      if (G.phase === 'roundOver') { check(); E.nextRound(G, rng); continue; }
+      E.autoStep(G, rng);
+    }
+    check();
+  }
+  assert.ok(boards >= 100);
+  assert.equal(bad, 0);
+});

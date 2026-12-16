@@ -63,25 +63,69 @@ function overlap(a, b) {
   }
   return true;
 }
-// Candidate bends (20° steps) and gaps, cheapest first. A line prefers to carry on straight, then to bend a
-// little, then to step out a short gap; sharp turns come last so open ends stay easy to read.
-const TRY = [];
-for (let k = -8; k <= 8; k++) for (const push of [0, 0.3, 0.6, 1, 1.5, 2.2, 3]) {
-  const a = Math.abs(k);
-  TRY.push({ off: k * 20 * Math.PI / 180, push, cost: a + Math.max(0, a - 2) * 2.5 + push * 4 + (k < 0 ? 0.01 : 0) });
+// Candidate bends (10° steps), grouped by how far the tile steps out from the end. A tile joined to its end
+// always beats one with a gap (a floating tile is harder to read than a tight one), so gaps are tried only when
+// nothing joined fits; the last steps go well out rather than lay a tile on top of another.
+const BENDS = [];
+for (let k = -16; k <= 16; k++) { const a = Math.abs(k) / 2; BENDS.push({ off: k * 10 * Math.PI / 180, cost: a + Math.max(0, a - 2) * 2.5 + (k < 0 ? 0.01 : 0) }); }
+BENDS.sort((a, b) => a.cost - b.cost);
+const PUSHES = [0, 0.15, 0.4, 0.8, 1.5, 2.5, 4, 6, 8];
+const hits = (p, tiles, skip) => tiles.some((q, i) => i !== skip && Math.abs(q.cx - p.cx) < 2.1 && Math.abs(q.cy - p.cy) < 2.1 && overlap(p, q));
+// Rectangles grown by m on every side: used to keep a clear gap between lines that aren't joined.
+function near(a, b, m) {
+  if (Math.abs(b.cx - a.cx) > 2.2 + 2 * m || Math.abs(b.cy - a.cy) > 2.2 + 2 * m) return false;
+  const ua = dir(a.ang), ub = dir(b.ang), axes = [ua, [-ua[1], ua[0]], ub, [-ub[1], ub[0]]], L = 1 + m, Wd = 0.5 + m;
+  const dx = b.cx - a.cx, dy = b.cy - a.cy, r = (u, lx, ly) => L * Math.abs(u[0] * lx + u[1] * ly) + Wd * Math.abs(-u[1] * lx + u[0] * ly);
+  for (const [lx, ly] of axes) if (Math.abs(dx * lx + dy * ly) > r(ua, lx, ly) + r(ub, lx, ly)) return false;
+  return true;
 }
-TRY.sort((a, b) => a.cost - b.cost);
-// Where tile t would sit if played on end e: straight on if free, otherwise the cheapest bend or gap that fits.
+// How many tiles could follow straight on (or with a slight bend) from an open end before running into something.
+const LOOK = 4;
+function room(tiles, x, y, th) {
+  let best = 0;
+  for (const off of [0, -0.35, 0.35]) {
+    const [dx, dy] = dir(th + off); let n = 0;
+    while (n < LOOK && !tiles.some(q => near({ cx: x + dx * (2 * n + 1), cy: y + dy * (2 * n + 1), ang: th + off }, q, 0.12))) n++;
+    best = Math.max(best, n - (off ? 0.4 : 0));
+    if (best >= LOOK) break;
+  }
+  return best;
+}
+// The tile an end hangs off (stored on newer ends; older saved games fall back to the nearest tile).
+function parentOf(G, end) {
+  if (end.from != null) return end.from;
+  let b = 0, bd = Infinity;
+  G.placed.forEach((q, i) => { const d = Math.hypot(q.cx - end.x, q.cy - end.y); if (d < bd) { bd = d; b = i; } });
+  return b;
+}
+// Where tile t would sit if played on end e. Every candidate bend/gap that doesn't overlap is scored: its own
+// cost, a penalty for crowding a line it isn't joined to, and a penalty for leaving its open end(s) with no room
+// ahead. So lines keep a clear gap from each other and steer into open table instead of tangling.
 export function placement(G, e, t) {
-  const end = G.ends[e], dbl = isDouble(t);
+  const end = G.ends[e], dbl = isDouble(t), par = parentOf(G, end), P = G.placed;
+  const kin = new Set([par]); P.forEach((q, i) => { if (q.from === par) kin.add(i); }); // the tile it joins, and its siblings
+  const others = P.filter((_, i) => !kin.has(i));
   let first = null;
-  for (const { off, push } of TRY) {
-    const th = end.th + off, [dx, dy] = dir(th), sx = end.x + dx * push, sy = end.y + dy * push;
-    const p = dbl
-      ? { cx: sx + dx * 0.5, cy: sy + dy * 0.5, ang: th + Math.PI / 2, th, top: end.v }
-      : { cx: sx + dx, cy: sy + dy, ang: th, th, top: end.v };
-    first = first || p;
-    if (!G.placed.some(q => overlap(p, q))) return p;
+  for (const push of PUSHES) {
+    let best = null, bestCost = Infinity;
+    for (const { off, cost } of BENDS) {
+      if (cost >= bestCost) break; // BENDS is sorted, so nothing later can win
+      const th = end.th + off, [dx, dy] = dir(th), sx = end.x + dx * push, sy = end.y + dy * push;
+      const p = dbl
+        ? { cx: sx + dx * 0.5, cy: sy + dy * 0.5, ang: th + Math.PI / 2, th, top: end.v }
+        : { cx: sx + dx, cy: sy + dy, ang: th, th, top: end.v };
+      first = first || p;
+      if (hits(p, P)) continue;
+      let c = cost;
+      if (others.some(q => near(p, q, 0.14))) c += 30;
+      if (c >= bestCost) continue;
+      const all = P.concat([p]);
+      // Open ends this tile would leave: one off the far end, or a chickenfoot's three toes off a double.
+      const outs = dbl && G.rules !== 'mt' ? [-1, 0, 1].map(k => toeEnd(p.cx, p.cy, th, k, 0)) : [dbl ? toeEnd(p.cx, p.cy, th, 0, 0) : { x: p.cx + dx * 1.04, y: p.cy + dy * 1.04, th }];
+      for (const o of outs) c += (LOOK - room(all, o.x, o.y, o.th)) * 1.6;
+      if (c < bestCost) { bestCost = c; best = p; }
+    }
+    if (best) return best;
   }
   return first;
 }
@@ -102,9 +146,9 @@ export function startRound(G, rng = Math.random) {
   G.placed.push({ t: sp, cx: 0, cy: 0, ang: Math.PI / 2, th: 0, top: d, seat: holder });
   if (G.rules === 'mt') { // Mexican Train: the double is the hub; a train per seat (seat 0 at the top) plus the Mexican train (owner -1)
     const k = n + 1, r = Math.max(1.35, k * 1.15 / (2 * Math.PI));
-    for (let i = 0; i < k; i++) { const th = -Math.PI / 2 + 2 * Math.PI * i / k; G.ends.push({ x: Math.cos(th) * r, y: Math.sin(th) * r, th, v: d, kind: 'train', owner: i < n ? i : -1 }); }
+    for (let i = 0; i < k; i++) { const th = -Math.PI / 2 + 2 * Math.PI * i / k; G.ends.push({ x: Math.cos(th) * r, y: Math.sin(th) * r, th, v: d, kind: 'train', owner: i < n ? i : -1, from: 0 }); }
     G.open = Array(n).fill(false);
-  } else for (const th of [0, Math.PI]) for (const k of [-1, 0, 1]) G.ends.push(toeEnd(0, 0, th, k, d, 'spoke'));
+  } else for (const th of [0, Math.PI]) for (const k of [-1, 0, 1]) G.ends.push({ ...toeEnd(0, 0, th, k, d, 'spoke'), from: 0 });
   G.starter = holder;
   G.turn = (holder + 1) % n;
 }
@@ -149,13 +193,14 @@ export function play(G, s, t, e) {
   if (G.phase !== 'play' || G.turn !== s) throw new Error('not_your_turn');
   if (!legalMoves(G, s).some(m => m.t === t && m.e === e)) throw new Error('bad_move');
   const end = G.ends[e], p = G.sim ? { cx: 0, cy: 0, ang: 0, th: 0, top: end.v } : placement(G, e, t);
-  G.placed.push({ t, cx: p.cx, cy: p.cy, ang: p.ang, th: p.th, top: p.top, seat: s });
+  const from = parentOf(G, end), idx = G.placed.length;
+  G.placed.push({ t, cx: p.cx, cy: p.cy, ang: p.ang, th: p.th, top: p.top, seat: s, from });
   G.ends.splice(e, 1);
   const mt = G.rules === 'mt', [dx, dy] = dir(p.th);
   if (isDouble(t)) {
-    if (mt) G.ends.push({ ...toeEnd(p.cx, p.cy, p.th, 0, end.v, 'dbl'), owner: end.owner });
-    else for (const k of [-1, 0, 1]) G.ends.push(toeEnd(p.cx, p.cy, p.th, k, end.v, 'toe'));
-  } else G.ends.push({ x: p.cx + dx * 1.04, y: p.cy + dy * 1.04, th: p.th, v: other(t, end.v), kind: mt ? 'train' : 'line', ...(mt ? { owner: end.owner } : {}) });
+    if (mt) G.ends.push({ ...toeEnd(p.cx, p.cy, p.th, 0, end.v, 'dbl'), owner: end.owner, from: idx });
+    else for (const k of [-1, 0, 1]) G.ends.push({ ...toeEnd(p.cx, p.cy, p.th, k, end.v, 'toe'), from: idx });
+  } else G.ends.push({ x: p.cx + dx * 1.04, y: p.cy + dy * 1.04, th: p.th, v: other(t, end.v), kind: mt ? 'train' : 'line', from: idx, ...(mt ? { owner: end.owner } : {}) });
   if (mt && end.owner === s) G.open[s] = false;
   G.hands[s] = G.hands[s].filter(x => x !== t);
   G.last = { seat: s, kind: 'play', t };
