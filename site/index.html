@@ -44,7 +44,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 .chip i{width:11px;height:11px;border-radius:50%;background:var(--c);flex:none}
 .chip .nm{max-width:9ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chip .ct{display:flex;align-items:center;gap:3px;color:var(--muted);font-variant-numeric:tabular-nums}
-.chip .ct:before{content:"";width:6px;height:11px;border-radius:2px;background:#f4f4f2;box-shadow:inset 0 -1px 0 #bbb}
+.fan{display:flex;align-items:flex-start;height:15px;padding:0 6px 0 5px}.fan b{width:7px;height:13px;margin:0 var(--g,-1.6px);border-radius:2px;background:linear-gradient(135deg,#fff 0,#eceeea 60%,#cfd2ce);box-shadow:0 1px 2px rgba(0,0,0,.5),inset 0 0 0 .5px rgba(0,0,0,.25);transform-origin:50% 120%}
 .chip .sc{font-variant-numeric:tabular-nums;font-weight:800;color:var(--accent);min-width:1.4em;text-align:right}
 .chip.out .ct{color:var(--accent)}
 .chip.gone{opacity:.45;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.35)}.chip.gone i{background:transparent;box-shadow:inset 0 0 0 2px var(--c)}
@@ -130,7 +130,7 @@ body.landing #top{display:none}
 @keyframes rise{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
 @media (orientation:landscape) and (min-width:800px){body.landing #landing{align-items:center;justify-content:flex-start;padding-left:max(5vw,24px)}}
 @media (prefers-reduced-motion:reduce){#landing .hero{animation:none}}
-@media (max-width:420px){.chip{font-size:13px;padding:5px 9px 5px 7px;gap:5px}.chip .nm{max-width:7ch}#status{font-size:13px}
+@media (max-width:420px){.chip{font-size:13px;padding:5px 9px 5px 7px;gap:5px}.fan{padding:0 3px 0 4px}.chip .nm{max-width:7ch}#status{font-size:13px}
   #chips.many{gap:4px}#chips.many .chip{font-size:12px;padding:4px 7px 4px 6px;gap:4px}#chips.many .chip .nm{max-width:5ch}#chips.many .chip i{width:9px;height:9px}}
 </style>
 </head>
@@ -356,7 +356,32 @@ function layoutRack() {
 const sortHand = h => h.slice().sort((a, b) => { const [a0, a1] = E.TILES[a], [b0, b1] = E.TILES[b]; return (b1 - a1) || (b0 - a0); });
 function boardArea() {
   if (mode === 'demo') return W > H && W >= 800 ? { x: W * .42, y: 30, w: W * .55, h: H - 60 } : { x: 10, y: 24, w: W - 20, h: H * .52 };
-  const t = $('#top').getBoundingClientRect().bottom + 6; return { x: 6, y: t, w: W - RIGHT - 12, h: rack.top - t - 6 }; }
+  const t = $('#top').getBoundingClientRect().bottom + 6, A = { x: 6, y: t, w: W - RIGHT - 12, h: rack.top - t - 6 }, L = heapLayout();
+  if (!L) return A;
+  if (A.w > A.h * 1.1) { A.x += L.bw; A.w -= L.bw; } else A.h -= L.bh; // the heap sits bottom-left: beside the board when wide, under it when tall
+  return A; }
+// ---- Boneyard: a heap of face-down tiles at the bottom left of the table ----
+// Spots are laid out once per round, outermost first, so the heap shrinks from its top as tiles are drawn.
+let HEAP = null;
+function heapLayout() {
+  if (mode === 'demo' || !V || V.phase !== 'play') return null;
+  const phone = Math.min(W - RIGHT, H) < 600, w = phone ? 13 : 19, key = `${V.game ?? ''}:${V.round}:${w}`;
+  if (HEAP && HEAP.key === key && HEAP.spots.length >= V.bone) return HEAP;
+  let sd = 99 + V.round * 7; const rnd = () => ((sd = (sd * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const n = Math.max(V.bone, 1), R = w * .62 * Math.sqrt(Math.max(Math.min(n, 40), 12)), spots = [];
+  for (let i = 0; i < n; i++) { const r = Math.sqrt(rnd()) * R, a = rnd() * 6.283; spots.push({ dx: Math.cos(a) * r * 1.3, dy: Math.sin(a) * r * .85, rot: rnd() * 3.14 }); }
+  spots.sort((p, q) => Math.hypot(q.dx, q.dy) - Math.hypot(p.dx, p.dy));
+  const rx = R * 1.3 + w * 1.1, ry = R * .85 + w * 1.1;
+  return (HEAP = { key, w, spots, rx, ry, bw: rx * 2 + 16, bh: ry * 2 + 30 });
+}
+function heapCentre(L) { return { x: 6 + L.rx + 6, y: rack.top - L.ry - 8 }; }
+function drawHeap() {
+  const L = heapLayout(); if (!L) return;
+  const c = heapCentre(L), n = Math.min(V.bone, L.spots.length);
+  for (let i = 0; i < n; i++) { const p = L.spots[i]; drawTile(ctx, c.x + p.dx, c.y + p.dy, L.w, p.rot, BACK); }
+  ctx.font = '700 13px -apple-system,system-ui,sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(255,255,255,.82)';
+  ctx.fillText(V.bone ? `Boneyard · ${V.bone}` : 'Boneyard empty', c.x - L.rx + 2, c.y - L.ry - 6);
+}
 
 function fitCamera(snap) {
   const BA = boardArea(), cap = Math.min(66, BA.h / 6.5, BA.w / 5);
@@ -423,7 +448,7 @@ function render(now) {
     if (V.rules === 'mt') drawTrainMarkers();
     if (pending && pending.landed) { const [x, y] = w2s(pending.pl.cx, pending.pl.cy); drawTile(ctx, x, y, cam.s, imgRot({ ...pending.pl, t: pending.t }), face(pending.t)); }
     drawGhosts();
-    if (mode !== 'demo') drawRack();
+    if (mode !== 'demo') { drawHeap(); drawRack(); }
   }
   drawFlights(now);
 }
@@ -515,7 +540,7 @@ function chipPos(s) {
   if (!el) return { x: W / 2, y: 40, w: 10, rot: 0 };
   const r = el.getBoundingClientRect(); return { x: r.left + 14, y: r.top + r.height / 2, w: 9, rot: 0 };
 }
-const bonePos = () => ({ x: W / 2, y: boardArea().y + 10, w: 12, rot: 0 });
+const bonePos = (i = V ? V.bone : 0) => { const L = heapLayout(); if (!L) return { x: W / 2, y: boardArea().y + 10, w: 12, rot: 0 }; const c = heapCentre(L), p = L.spots[Math.max(0, Math.min(i, L.spots.length - 1))]; return { x: c.x + p.dx, y: c.y + p.dy, w: L.w, rot: p.rot }; };
 function boardPos(p, t) { return () => { const [x, y] = w2s(p.cx, p.cy); return { x, y, w: cam.s, rot: imgRot({ ...p, t }) }; }; }
 function rackPos(t) { return () => { const r = rack.tiles.find(r => r.t === t); return r ? { x: r.x, y: r.y, w: r.w, rot: 0 } : bonePos(); }; }
 
@@ -538,13 +563,14 @@ function setView(nv) {
     fly(face(p.t), from, boardPos(p, p.t), delay, () => { hiddenPlaced.delete(i); sfx('clack'); });
     delay += 260; sound = true;
   }
+  let top = ov.bone; // tiles leave the heap from its top
   if (nv.hand && ov.hand) {
     const had = new Set(ov.hand);
     const got = nv.hand.filter(t => !had.has(t));
     layoutRack();
-    for (const t of got) { hiddenHand.add(t); newTiles.add(t); fly(face(t), fixed(bonePos()), rackPos(t), delay, () => { hiddenHand.delete(t); sfx('slide'); }); delay += 200; }
+    for (const t of got) { hiddenHand.add(t); newTiles.add(t); fly(face(t), fixed(bonePos(--top)), rackPos(t), delay, () => { hiddenHand.delete(t); sfx('slide'); }); delay += 200; }
   } else layoutRack();
-  nv.counts.forEach((c, s) => { if (s !== nv.me && c > ov.counts[s]) { fly(BACK, fixed(bonePos()), fixed(chipPos(s)), delay, () => sfx('slide')); delay += 200; } });
+  nv.counts.forEach((c, s) => { if (s !== nv.me && c > ov.counts[s]) { fly(BACK, fixed(bonePos(--top)), fixed(chipPos(s)), delay, () => sfx('slide')); delay += 200; } });
   if (nv.me >= 0 && ov.turn === nv.me && nv.turn !== nv.me) markSince = nv.placed.length;
   if (sel != null && !(nv.hand || []).includes(sel)) sel = null;
   computeGhosts(); fitCamera(false); updateHud();
@@ -553,12 +579,18 @@ function setView(nv) {
 
 // ---- HUD ----
 function seatName(s) { return V.me === s && mode === 'online' ? 'You' : V.seats[s].name; }
+// A hand as a little fan of face-down tiles, one per domino.
+function fanHtml(n) {
+  let h = ''; const mid = (n - 1) / 2, step = n > 1 ? Math.min(6, 50 / n) : 0, room = innerWidth < 600 ? 22 : 34, gap = (Math.min(3.8, room / Math.max(n, 1)) - 7) / 2; // fans keep a fixed width however big the hand
+  for (let i = 0; i < n; i++) h += `<b style="transform:rotate(${((i - mid) * step).toFixed(1)}deg) translateY(${((i - mid) ** 2 * .05).toFixed(2)}px)"></b>`;
+  return `<span class="fan" style="--g:${gap.toFixed(2)}px">${h}</span>`;
+}
 function updateHud() {
   const chips = $('#chips');
   if (!V) { chips.innerHTML = ''; $('#status').innerHTML = ''; return; }
   const tot = E.totals(V);
   chips.classList.toggle('many', V.n > 6);
-  chips.innerHTML = V.seats.map((st, s) => { const off = isGone(s); return `<div class="chip${V.phase === 'play' && V.turn === s ? ' on' : ''}${off ? ' gone' : ''}" data-s="${s}" style="--c:${seatColor(s)}" title="${off ? 'Disconnected' : ''}"><i></i><span class="nm">${esc(seatName(s))}</span>${off ? '<span class="off">offline</span>' : isBot(s) ? '<span class="cpu">computer</span>' : ''}<span class="ct">${V.counts[s]}</span><span class="sc">${tot[s]}</span></div>`; }).join('');
+  chips.innerHTML = V.seats.map((st, s) => { const off = isGone(s); return `<div class="chip${V.phase === 'play' && V.turn === s ? ' on' : ''}${off ? ' gone' : ''}" data-s="${s}" style="--c:${seatColor(s)}" title="${off ? 'Disconnected' : ''}"><i></i><span class="nm">${esc(seatName(s))}</span>${off ? '<span class="off">offline</span>' : isBot(s) ? '<span class="cpu">computer</span>' : ''}${fanHtml(V.counts[s])}<span class="ct">${V.counts[s]}</span><span class="sc">${tot[s]}</span></div>`; }).join('');
   $('#status').innerHTML = statusText();
   // Host: offer a computer stand-in for anyone who's dropped out mid-game.
   const host = mode === 'online' && net && net.room?.seat === 0 && V.phase !== 'over';
@@ -572,7 +604,7 @@ function updateHud() {
 }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 function statusText() {
-  const v = V, info = `<span class="dim">R${v.round + 1}/${v.rounds} · ${v.bone} left</span>`;
+  const v = V, info = `<span class="dim">R${v.round + 1}/${v.rounds}</span>`;
   if (v.phase !== 'play') return info;
   const toes = v.ends.filter(e => e.kind === 'toe').length, spokes = v.ends.filter(e => e.kind === 'spoke').length, dbl = v.ends.find(e => e.kind === 'dbl');
   const need = dbl ? `Cover the ${dbl.v}-${dbl.v}` : spokes ? `${spokes} more on the ${v.double}-${v.double}` : toes ? `Cover the ${chickenVal()}s · ${toes} to go` : v.open && v.me >= 0 && v.open[v.me] ? 'Your train is open' : '';
